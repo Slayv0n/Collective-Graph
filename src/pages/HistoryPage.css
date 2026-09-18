@@ -1,0 +1,60 @@
+.text-container {
+    border: solid var(--black-color-30);
+    border-width: 0 0 1px 0;
+  padding: 2.5rem 3.75rem 2.5rem 3.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: left;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.main-text {
+    margin: 0;
+}
+.pre-main-text {
+    font-size: 1.25rem;
+}
+.main-container {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    padding: 2.5rem 3.75rem 10rem 3.75rem;
+}
+.buttons-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-direction: row;
+    width: 100%;
+}
+.search-container {
+    position: relative;  /* Чтобы иконка позиционировалась относительно контейнера */
+    display: flex;
+    align-items: center;
+    justify-content: left;
+}
+.search-icon {
+    position: absolute;
+    left: 250px;
+    top: 50%;
+    transform: translateY(-50%);  /* Центрируем по вертикали */
+    width: 20px;
+    height: 20px;
+    pointer-events: none;
+}
+.search {
+    box-sizing: border-box;
+    padding: 0.5rem 1rem 0.5rem 0.75rem;
+    border: solid var(--black-color-30) 1px;
+    border-radius: 16px;
+    font-size: 1.25rem;
+}
+.search:focus {
+    outline: none;
+    border-color: var(--acsent-color-100);
+}
+.filter-container {
+    display: flex;
+    align-items: center;
+    justify-content: right;
+}
