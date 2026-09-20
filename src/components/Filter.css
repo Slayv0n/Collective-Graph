@@ -1,5 +1,5 @@
 .filter-container {
-    position: relative; /* Важно для позиционирования dropdown */
+    position: relative;
     display: inline-block;
 }
 
@@ -34,7 +34,7 @@
 /* Выпадающий список */
 .filter-dropdown {
     position: absolute;
-    top: calc(100% + 8px); /* Отступ снизу кнопки */
+    top: calc(100% + 8px);
     left: 0;
     right: 0;
     background-color: var(--white-color-100);

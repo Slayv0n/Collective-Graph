@@ -2,6 +2,7 @@ import './HistoryPage.css'
 import search from '../assets/icons/search.svg'
 import Filter from '../components/Filter';
 import ProjectCard from '../components/ProjectCard';
+import IconInput from '../components/IconInput';
 
 function HistoryPage() {
     return(
@@ -14,10 +15,11 @@ function HistoryPage() {
             </div>
             <div className='main-container'>
                 <div className="buttons-container">
-                    <div className="search-container">
-                        <input className="search" placeholder='Поиск'></input>
-                        <img className="search-icon" src={search} />
-                    </div>
+                    <IconInput className='search'
+                        icon={search}
+                        position='right'
+                        placeholder='Поиск'
+                    />
                     <div className="filter-container">
                         <Filter />
                     </div>
@@ -39,7 +41,7 @@ function HistoryPage() {
                 leadName='Кузьменко Александр Денисович'
                 teamQuantity='10'
                 teamGrade='8.6'
-                startDate='16.09.2026'/>                                     
+                startDate='16.08.2026'/>                                     
             </div>                  
         </>
     );

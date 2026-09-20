@@ -1,0 +1,33 @@
+.custom-checkbox {
+    display: inline-flex;
+    align-items: center;
+    justify-content: left;
+    gap: 0.5rem;
+    cursor: pointer;
+}
+
+.custom-checkbox input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.checkbox-image {
+    opacity: 50%;
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+}
+
+.custom-checkbox:active .checkbox-image {
+    transform: scale(0.9);
+}
+
+.custom-checkbox.disabled {
+    cursor: not-allowed;
+    opacity: 0.25;
+}
+
+.checkbox-label {
+    color: var(--black-color-50);
+}

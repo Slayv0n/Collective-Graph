@@ -27,31 +27,8 @@
     flex-direction: row;
     width: 100%;
 }
-.search-container {
-    position: relative;  /* Чтобы иконка позиционировалась относительно контейнера */
-    display: flex;
-    align-items: center;
-    justify-content: left;
-}
-.search-icon {
-    position: absolute;
-    left: 250px;
-    top: 50%;
-    transform: translateY(-50%);  /* Центрируем по вертикали */
-    width: 20px;
-    height: 20px;
-    pointer-events: none;
-}
 .search {
-    box-sizing: border-box;
-    padding: 0.5rem 1rem 0.5rem 0.75rem;
-    border: solid var(--black-color-30) 1px;
-    border-radius: 16px;
-    font-size: 1.25rem;
-}
-.search:focus {
-    outline: none;
-    border-color: var(--acsent-color-100);
+    border: 1px solid var(--black-color-30);
 }
 .filter-container {
     display: flex;
