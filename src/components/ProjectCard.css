@@ -7,6 +7,11 @@
     padding: 1.25rem;
     border: 1px solid var(--black-color-30);
     border-radius: 32px;
+    transition: 0.2s;
+}
+.project-container:hover {
+    cursor: pointer;
+    transform: scale(1.02);
 }
 .project-container .top-container {
     display: flex;
@@ -34,8 +39,8 @@
     display: flex;
     gap: 0.5rem;
 }
-.info-container,
-.lead-container {
+.bottom-container .info-container,
+.bottom-container .lead-container {
     display: flex;
     justify-content: center;
     flex-direction: column;

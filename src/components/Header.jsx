@@ -7,7 +7,7 @@ import user from '../assets/icons/user.svg'
 import Registration from './Registration'
 
 function Header() {
-    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isRegistartionOpen, setIsRegistartionOpen] = useState(false);
 
     return(
         <div className="header">
@@ -27,15 +27,14 @@ function Header() {
                     <img className="employee-image" src={plus} />
                     <span className="employee-text">Добавить сотрудника</span>
                 </button>
-                <button className="auth-button" onClick={() => setIsModalOpen(true)}>
+                <button className="auth-button" onClick={() => setIsRegistartionOpen(true)}>
                     <img className="auth-image" src={user} />
                     <span className="auth-text">Вход</span>
                 </button>
 
                 <Registration
-                    isOpen={isModalOpen}
-                    onClose={() => setIsModalOpen(false)}
-                    title="Регистрация"    
+                    isOpen={isRegistartionOpen}
+                    onClose={() => setIsRegistartionOpen(false)}
                 >
                 </Registration>
             </div>

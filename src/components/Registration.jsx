@@ -6,7 +6,7 @@ import eyeClosed from '../assets/icons/eye closed.svg'
 import eyeOpen from '../assets/icons/eye open.svg'
 import x from '../assets/icons/x.svg'
 
-function Registration({ isOpen, onClose, children, title }) {
+function Registration({ isOpen, onClose}) {
     const [personalDataCheck, setPersonalDataCheck] = useState(false);
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);

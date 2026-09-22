@@ -1,38 +1,56 @@
-import './ProjectCard.css'
-import menu from '../assets/icons/menu.svg'
+import './ProjectCard.css';
+import menu from '../assets/icons/menu.svg';
 
-function ProjectCard(props) {
-    return(
-        <>
-        <div className="project-container">
+function ProjectCard({ 
+    projectName, 
+    projectStatus, 
+    leadName, 
+    teamQuantity, 
+    teamGrade, 
+    startDate, 
+    endDate,
+    onMenuClick,
+    onCardClick 
+}) {
+    const handleMenuClick = (e) => {
+        e.stopPropagation(); 
+        onMenuClick?.();
+    };
+
+    return (
+        <div className="project-container" onClick={onCardClick}>
             <div className="top-container">
-                <span className="project-title">{props.projectName}</span>
+                <span className="project-title">{projectName}</span>
                 <div className="right-section">
-                    <div className="status">{props.projectStatus}</div>
-                    <img className="menu" src={menu} />
+                    <div className="status">{projectStatus}</div>
+                    <img 
+                        className="menu" 
+                        src={menu} 
+                        alt="Меню проекта" 
+                        onClick={handleMenuClick} 
+                    />
                 </div>
             </div>
             <div className="bottom-container">
                 <div className="lead-container">
                     <span className="info-title">Руководитель</span>
-                    <span className="info-text">{props.leadName}</span>
+                    <span className="info-text">{leadName}</span>
                 </div>
                 <div className="info-container">
                     <div className="info-title">Размер команды</div>
-                    <div className="info-text">{props.teamQuantity}</div>
+                    <div className="info-text">{teamQuantity}</div>
                 </div>
                 <div className="info-container">
                     <div className="info-title">Уровень команды</div>
-                    <div className="info-text level-number">{props.teamGrade}</div>
+                    <div className="info-text level-number">{teamGrade}</div>
                 </div>
                 <div className="info-container date">
                     <div className="info-title">Дата начала - завершения</div>
-                    <div className="info-text">{props.startDate} -{props.endDate}</div>
+                    <div className="info-text">{startDate} - {endDate}</div>
                 </div>
             </div>
         </div>
-        </>
     );
 }
 
-export default ProjectCard
+export default ProjectCard;
