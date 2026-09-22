@@ -41,18 +41,36 @@ body {
 h1 {
   font-family: 'Golos Text VF';
   letter-spacing: 0;
-  font-size: 36px;
+  font-size: 2.25rem;
 }
 .modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background-color: var(--black-color-15);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-    animation: fadeIn 0.2s ease-out;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: var(--black-color-15);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  animation: fadeIn 0.2s ease-out;
+}
+.text-container {
+  border: solid var(--black-color-30);
+  border-width: 0 0 1px 0;
+  padding: 2.5rem 3.75rem 2.5rem 3.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: left;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.main-text {
+  font-size: 3rem;
+  font-weight: 700;
+  margin: 0;
+}
+.pre-main-text {
+  font-size: 1.25rem;
 }
