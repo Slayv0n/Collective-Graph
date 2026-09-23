@@ -1,0 +1,192 @@
+.create-container {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5rem;
+    background-color: var(--white-color-100);
+    border-radius: 40px;
+    padding: 1.5rem 3.75rem;
+    width: 70%;
+}
+.form-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.5rem;
+}
+.form-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    margin: 0;
+}
+.create-form {
+    display: flex;
+    flex-direction: row;
+    gap: 4rem;
+    width: 100%;
+}
+.left-section-create,
+.right-section-create {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    width: 50%;
+}
+.field-container {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+}
+.field-title {
+    font-size: 1.25rem;
+    font-weight: 500;
+    color: var(--black-color-100);
+    width: 100%;
+}
+.wrapper-field {
+    width: 100%;
+}
+.field-input {
+    background-color: var(--white-color-100);
+    padding: 0.5rem 0.75rem 0.5rem 1rem;
+    border: 1px solid var(--black-color-30);
+    border-radius: 16px;
+    font-size: 1.25rem;
+}
+.team-quantity {
+    display: flex;
+    flex-direction: row;
+    gap: 2.5rem;
+}
+.num-container {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+}
+.num-text {
+    font-size: 1rem;
+    font-weight: 500rem;
+    color: var(--black-color-70);
+}
+.num-input {
+    background-color: var(--white-color-100);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--black-color-50);
+    border-radius: 12px;
+    width: 2rem;
+    font-size: 1rem;
+}
+.slider-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+}
+.slider-nums-container {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+}
+.slider-num {
+    text-align: center;
+    background-color: var(--white-color-100);
+    border: 1px solid var(--black-color-50);
+    border-radius: 20px;
+    padding: 0.25rem 0.5rem;
+    width: 1.5rem;
+    font-size: 0.875rem;
+}
+.slider {
+    width: 92%;
+}
+.switch-container {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+    user-select: none;
+}
+.switch {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+.switch-slider {
+    position: relative;
+    display: inline-block;
+    width: 48px;
+    height: 24px;
+    background-color: var(--black-color-50);
+    border-radius: 24px;
+    transition: background-color 0.3s ease;
+    flex-shrink: 0;
+}
+.switch-slider::before {
+    content: '';
+    position: absolute;
+    height: 16px;
+    width: 16px;
+    left: 4px;
+    bottom: 4px;
+    background-color: var(--white-color-100);
+    border-radius: 50%;
+    transition: transform 0.3s ease;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+.switch:checked + .switch-slider {
+    background-color: var(--acsent-color-100);
+}
+.switch:checked + .switch-slider::before {
+    transform: translateX(24px);
+}
+.switch-info {
+    color: var(--black-color-70);
+    font-size: 1.25rem;
+}
+.buttons-container {
+    display: flex;
+    flex-direction: row;
+    justify-content: right;
+    gap: 2rem;
+}
+.cancel-button,
+.create-button {
+    cursor: pointer;
+}
+.cancel-button {
+    background-color: var(--white-color-100);
+    border: none;
+    color: var(--black-color-70);
+    font-size: 1.25rem;
+}
+.create-button {
+    background-color: var(--acsent-color-100);
+    padding: 0.75rem 2rem;
+    color: var(--white-color-100);
+    border: none;
+    border-radius: 16px;
+    font-size: 1.5rem;
+    font-weight: 500;
+}
+
+.rc-slider-rail {
+    background-color: var(--black-color-15) !important;
+}
+
+.rc-slider-track {
+    background-color: var(--acsent-color-100) !important;
+}
+
+.rc-slider-handle {
+    background-color: var(--acsent-color-100) !important;
+    border: 2px solid var(--acsent-color-100) !important;
+    opacity: 100% !important;
+}
+.rc-slider-handle-dragging {
+    box-shadow: 0 0 0 5px var(--acsent-color-50) !important;
+}

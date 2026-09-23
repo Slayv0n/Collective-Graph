@@ -13,9 +13,11 @@ import IconInput from '../components/IconInput';
 import gradeLine from '../assets/icons/grade line.svg'
 import search from '../assets/icons/search.svg'
 import plus from '../assets/icons/plus.svg'
+import CreateProjectModal from '../components/CreateProjectModal';
 
 function GraphPage() {
     const [activeFilter, setActiveFilter] = useState('all');
+    const [isOpenCreateProject, setOpenCreateProject] = useState(false);
 
     const teamMembers = [
         { id: 'emp1', name: 'Сотрудник 1', role: 'Разработчик' },
@@ -77,7 +79,7 @@ function GraphPage() {
             <div className="main-container">
                 <div className='add-worker-container'>
                     <button className='add-worker-button'>
-                        <img className='plus-image' src={plus}/>
+                        <img className='plus-image' src={plus} onClick={() => setOpenCreateProject(true)}/>
                     </button>
                 </div>
                 <div className="graph-container">
@@ -115,6 +117,10 @@ function GraphPage() {
                     </ReactFlow>
                 </div>
             </div>
+            <CreateProjectModal 
+                isOpen={isOpenCreateProject}
+                onClose={() => setOpenCreateProject(false)}
+            />
         </>
     )
 }

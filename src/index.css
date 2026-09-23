@@ -42,6 +42,7 @@ h1 {
   font-family: 'Golos Text VF';
   letter-spacing: 0;
   font-size: 2.25rem;
+  color: var(--black-color-100);
 }
 .modal-overlay {
   position: fixed;
