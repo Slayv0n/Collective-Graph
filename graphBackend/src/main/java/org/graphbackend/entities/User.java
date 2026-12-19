@@ -42,7 +42,7 @@ public class User {
     @Column(nullable = false, length = 256, unique = true)
     private String email;
 
-    @Column(name = "hash_password", nullable = false, length = 512)
+    @Column(name = "hash_password", length = 512)
     private String hashPassword;
 
     @Enumerated(EnumType.STRING)
@@ -115,12 +115,34 @@ public class User {
     }
 
     public User(Company company,
+                String name,
+                String email,
+                String position) {
+        this(company,
+                null,
+                name,
+                email,
+                null,
+                Role.EMPLOYEE,
+                LocalDateTime.now(),
+                LocalDateTime.now(),
+                position);
+    }
+
+    public User(Company company,
                 Department department,
                 String name,
                 String email,
                 String hashPassword,
                 String position) {
-        this(company, department, name, email, hashPassword, Role.EMPLOYEE,
-                LocalDateTime.now(), LocalDateTime.now(), position);
+        this(company,
+                department,
+                name,
+                email,
+                hashPassword,
+                Role.EMPLOYEE,
+                LocalDateTime.now(),
+                LocalDateTime.now(),
+                position);
     }
 }

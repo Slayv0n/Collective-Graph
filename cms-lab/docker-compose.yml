@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: cms-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: wordpress_db
+      MYSQL_USER: wp_user
+      MYSQL_PASSWORD: wp_password
+    ports:
+      - "3307:3306"
+    volumes:
+      - cms_db_data:/var/lib/mysql
+    networks:
+      - cms-network
+
+  wordpress:
+    image: wordpress:latest
+    container_name: cms-wordpress
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wp_user
+      WORDPRESS_DB_PASSWORD: wp_password
+      WORDPRESS_DB_NAME: wordpress_db
+    ports:
+      - "8081:80"
+    volumes:
+      - cms_wp_data:/var/www/html
+    networks:
+      - cms-network
+
+volumes:
+  cms_db_data:
+  cms_wp_data:
+
+networks:
+  cms-network:
+    driver: bridge

@@ -7,6 +7,4 @@ docker-compose.yml
 .env
 .env.*
 *.log
-graphBackend/target
-graphBackend/.mvn
-graphFrontend/node_modules
+.idea

@@ -61,12 +61,17 @@ public class DepartmentController {
         return ResponseEntity.ok(departmentService.getById(id));
     }
 
-    @Operation(summary = "Получить все отделы", description = "Возвращает список всех отделов с количеством сотрудников в каждом")
-    @ApiResponse(responseCode = "200", description = "Список отделов",
-            content = @Content(array = @ArraySchema(schema = @Schema(implementation = DepartmentListResponse.class))))
-    @GetMapping("/get/all")
-    public ResponseEntity<List<DepartmentListResponse>> getAll() {
-        return ResponseEntity.ok(departmentService.getAll());
+    @Operation(summary = "Получить отделы по ID компании", description = "Возвращает данные отделов со списком его сотрудников")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Отдел найден",
+                    content = @Content(schema = @Schema(implementation = DepartmentDetailResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Отдел не найден")
+    })
+    @GetMapping("/get/company/{id}")
+    public ResponseEntity<List<DepartmentListResponse>> getByCompanyId(
+            @Parameter(description = "Идентификатор компании", required = true, example = "1")
+            @PathVariable("id") Integer id) {
+        return ResponseEntity.ok(departmentService.getByCompanyId(id));
     }
 
     @Operation(summary = "Обновить отдел", description = "Обновляет данные отдела по его идентификатору (все поля обязательны)")

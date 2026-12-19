@@ -1,8 +1,13 @@
 package org.graphbackend.service;
 
-import org.graphbackend.dto.request.EmployeeCreateRequest;
-import org.graphbackend.dto.request.UserCreateRequest;
-import org.graphbackend.dto.request.UserUpdateRequest;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.graphbackend.dto.request.*;
+import org.graphbackend.dto.response.AuthResponse;
+import org.graphbackend.dto.response.CreateUserResponse;
+import org.graphbackend.dto.response.ProjectAccountResponse;
+import org.graphbackend.dto.response.SkillAccountResponse;
+import org.graphbackend.dto.response.UserAccountResponse;
 import org.graphbackend.dto.response.UserReadResponse;
 import org.graphbackend.dto.response.UserResponse;
 import org.graphbackend.entities.Company;
@@ -21,8 +26,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
+@RequiredArgsConstructor
 @Service
 public class UserService {
 
@@ -30,21 +37,13 @@ public class UserService {
     private final CompanyRepository companyRepository;
     private final DepartmentRepository departmentRepository;
     private final UserSkillRepository userSkillRepository;
-
-    private static final PasswordEncoder PASSWORD_ENCODER = new BCryptPasswordEncoder();
-
-    public UserService(UserRepository userRepository,
-                       CompanyRepository companyRepository,
-                       DepartmentRepository departmentRepository,
-                       UserSkillRepository userSkillRepository) {
-        this.userRepository = userRepository;
-        this.companyRepository = companyRepository;
-        this.departmentRepository = departmentRepository;
-        this.userSkillRepository = userSkillRepository;
-    }
+    private final AuthService authService;
+    private final PasswordEncoder passwordEncoder;
+    private final SkillService skillService;
+    private final ProjectService projectService;
 
     @Transactional
-    public UserResponse create(UserCreateRequest request) {
+    public CreateUserResponse create(UserCreateRequest request, HttpServletRequest httpRequest) {
         if (userRepository.existsByEmail(request.email())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
         }
@@ -53,32 +52,39 @@ public class UserService {
 
         companyRepository.save(company);
 
-        var hashPassword = PASSWORD_ENCODER.encode(request.password());
+        var hashPassword = passwordEncoder.encode(request.password());
 
         User user = new User(request, company, hashPassword);
 
         User saved = userRepository.save(user);
-        return toResponse(saved, request.company());
+
+        var authResponse = authService.login(
+                new LoginRequest(request.email(),request.password()),
+                httpRequest
+        );
+
+        return toCreateResponse(saved, request.company(), authResponse);
     }
 
     @Transactional
-    public UserResponse createEmployee(EmployeeCreateRequest dto) {
-        if (userRepository.existsByEmail(dto.email())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+    public void createEmployee(EmployeeCreateListRequest request) {
+
+        List<User> users = new ArrayList<>();
+
+        for (var employee : request.employers()) {
+            if (userRepository.existsByEmail(employee.email())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+            }
+
+            Company company = companyRepository.findById(employee.companyId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Company not found: " + employee.companyId()));
+
+            User user = new User(company, employee.name(), employee.email(), employee.position());
+
+            users.add(user);
         }
 
-        Company company = companyRepository.findById(dto.companyId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Company not found: " + dto.companyId()));
-
-        Department department = departmentRepository.findByNameAndCompanyId(dto.departmentName(), company.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found: " + dto.departmentName()));
-
-        String hashPassword = PASSWORD_ENCODER.encode(dto.password());
-
-        User user = new User(company, department, dto.name(), dto.email(), hashPassword, dto.position());
-
-        User saved = userRepository.save(user);
-        return toResponse(saved, company.getId());
+        userRepository.saveAll(users);
     }
 
     @Transactional(readOnly = true)
@@ -89,8 +95,35 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
+    public UserAccountResponse getAccountById(Integer id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        String departmentName = user.getDepartment() != null ? user.getDepartment().getName() : null;
+        List<SkillAccountResponse> skills = skillService.getSkillsByUserId(id);
+        List<ProjectAccountResponse> projects = projectService.getProjectsByUserId(id);
+
+        return new UserAccountResponse(
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                null,
+                departmentName,
+                user.getPosition(),
+                skills,
+                projects);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserReadResponse> getByCompanyId(Integer id) {
+        return userRepository.findByCompanyId(id)
+                .stream().map(this::toRead).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<UserReadResponse> getAll() {
-        return userRepository.findAll().stream().map(this::toRead).toList();
+        return userRepository.findAll()
+                .stream().map(this::toRead).toList();
     }
 
     @Transactional
@@ -137,6 +170,22 @@ public class UserService {
         );
     }
 
+    private CreateUserResponse toCreateResponse(User user, Object companyValue, AuthResponse auth) {
+        Company company = user.getCompany();
+        Integer companyId = company == null ? null : company.getId();
+        String companyName = company == null ? null : company.getName();
+        return new CreateUserResponse(
+                user.getId(),
+                user.getName(),
+                companyValue,
+                companyId,
+                companyName,
+                user.getEmail(),
+                auth.accessToken(),
+                auth.refreshToken()
+        );
+    }
+
     private UserReadResponse toRead(User user) {
         List<UserSkill> userSkills = userSkillRepository.findByUserId(user.getId());
         List<String> skillNames = userSkills.stream()
@@ -148,6 +197,7 @@ public class UserService {
         String departmentName = user.getDepartment() == null ? null : user.getDepartment().getName();
         Integer departmentId = user.getDepartment() == null ? null : user.getDepartment().getId();
         return new UserReadResponse(
+                user.getId(),
                 user.getName(),
                 user.getEmail(),
                 departmentName,

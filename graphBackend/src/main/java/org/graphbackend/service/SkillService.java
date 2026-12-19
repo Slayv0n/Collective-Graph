@@ -5,8 +5,11 @@ import org.graphbackend.dto.request.SkillUpdateRequest;
 import org.graphbackend.dto.response.SkillResponse;
 import org.graphbackend.entities.Company;
 import org.graphbackend.entities.Skill;
+import org.graphbackend.dto.response.SkillAccountResponse;
+import org.graphbackend.entities.UserSkill;
 import org.graphbackend.repository.CompanyRepository;
 import org.graphbackend.repository.SkillRepository;
+import org.graphbackend.repository.UserSkillRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,11 +22,14 @@ public class SkillService {
 
     private final SkillRepository skillRepository;
     private final CompanyRepository companyRepository;
+    private final UserSkillRepository userSkillRepository;
 
     public SkillService(SkillRepository skillRepository,
-                        CompanyRepository companyRepository) {
+                        CompanyRepository companyRepository,
+                        UserSkillRepository userSkillRepository) {
         this.skillRepository = skillRepository;
         this.companyRepository = companyRepository;
+        this.userSkillRepository = userSkillRepository;
     }
 
     @Transactional
@@ -59,6 +65,16 @@ public class SkillService {
     public List<SkillResponse> getAll() {
         return skillRepository.findAll().stream()
                 .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SkillAccountResponse> getSkillsByUserId(Integer userId) {
+        return userSkillRepository.findByUserId(userId).stream()
+                .map(us -> new SkillAccountResponse(
+                        us.getSkill().getId(),
+                        us.getSkill().getName(),
+                        us.getLevel()))
                 .toList();
     }
 

@@ -35,8 +35,8 @@
 }
 .search-wrapper {
     position: absolute;
-    right: 84px;
-    top: 12px;
+    right: 5.25rem;
+    top: 0.75rem;
     border: none;
     z-index: 1;
 }

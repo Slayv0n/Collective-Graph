@@ -6,6 +6,7 @@ import org.graphbackend.dto.request.ProjectUpdateRequest;
 import org.graphbackend.dto.response.ProjectApprovedListResponse;
 import org.graphbackend.dto.response.ProjectApprovedResponse;
 import org.graphbackend.dto.response.ProjectCreationResponse;
+import org.graphbackend.dto.response.ProjectAccountResponse;
 import org.graphbackend.dto.response.ProjectMemberInfo;
 import lombok.RequiredArgsConstructor;
 import org.graphbackend.entities.Project;
@@ -220,6 +221,20 @@ public class ProjectService {
                 .toList();
 
         return toProjectApprovedResponse(project, members);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProjectAccountResponse> getProjectsByUserId(Integer userId) {
+        return projectMemberRepository.findProjectsByUserId(userId).stream()
+                .map(p -> new ProjectAccountResponse(
+                        p.getId(),
+                        p.getName(),
+                        p.getLead() != null ? p.getLead().getName() : null,
+                        p.getTeamSize(),
+                        p.getTeamGrade() != null ? p.getTeamGrade().doubleValue() : null,
+                        p.getStartDate(),
+                        p.getEndDate()))
+                .toList();
     }
 
     @Transactional

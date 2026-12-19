@@ -1,8 +1,12 @@
 package org.graphbackend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.graphbackend.dto.request.EmployeeCreateListRequest;
 import org.graphbackend.dto.request.EmployeeCreateRequest;
 import org.graphbackend.dto.request.UserCreateRequest;
 import org.graphbackend.dto.request.UserUpdateRequest;
+import org.graphbackend.dto.response.CreateUserResponse;
+import org.graphbackend.dto.response.UserAccountResponse;
 import org.graphbackend.dto.response.UserReadResponse;
 import org.graphbackend.dto.response.UserResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,12 +41,12 @@ public class UserController {
     @Operation(summary = "Создать пользователя", description = "Создаёт нового пользователя и возвращает созданный объект")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Пользователь успешно создан",
-                    content = @Content(schema = @Schema(implementation = UserResponse.class))),
+                    content = @Content(schema = @Schema(implementation = CreateUserResponse.class))),
             @ApiResponse(responseCode = "400", description = "Некорректные данные запроса")
     })
     @PostMapping("/create")
-    public ResponseEntity<UserResponse> create(@Valid @RequestBody UserCreateRequest dto) {
-        UserResponse created = userService.create(dto);
+    public ResponseEntity<CreateUserResponse> create(@Valid @RequestBody UserCreateRequest request, HttpServletRequest httpRequest) {
+        CreateUserResponse created = userService.create(request, httpRequest);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -55,9 +59,9 @@ public class UserController {
             @ApiResponse(responseCode = "409", description = "Email уже занят")
     })
     @PostMapping("/create-employee")
-    public ResponseEntity<UserResponse> createEmployee(@Valid @RequestBody EmployeeCreateRequest dto) {
-        UserResponse created = userService.createEmployee(dto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    public ResponseEntity<Void> createEmployee(@Valid @RequestBody EmployeeCreateListRequest request) {
+        userService.createEmployee(request);
+        return ResponseEntity.ok().build();
     }
 
     @Operation(summary = "Получить пользователя по ID", description = "Возвращает данные пользователя по его идентификатору")
@@ -73,6 +77,30 @@ public class UserController {
         return ResponseEntity.ok(userService.getById(id));
     }
 
+    @Operation(summary = "Получить аккаунт пользователя по ID", description = "Возвращает данные аккаунта пользователя (данные, навыки и проекты) по его идентификатору")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Аккаунт пользователя найден",
+                    content = @Content(schema = @Schema(implementation = UserAccountResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Пользователь не найден")
+    })
+    @GetMapping("/account/{id}")
+    public ResponseEntity<UserAccountResponse> getAccount(
+            @Parameter(description = "Идентификатор пользователя", required = true, example = "1")
+            @PathVariable("id") Integer id) {
+        return ResponseEntity.ok(userService.getAccountById(id));
+    }
+
+    @Operation(summary = "Получить всех пользователей компании", description = "Возвращает список всех пользователей")
+    @ApiResponse(responseCode = "200", description = "Список пользователей",
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = UserReadResponse.class))))
+    @GetMapping("/get/company/{companyId}")
+    public ResponseEntity<List<UserReadResponse>> getByCompanyId(
+            @Parameter(description = "Идентификатор компании", required = true, example = "1")
+            @PathVariable("companyId") Integer companyId
+    ) {
+        return ResponseEntity.ok(userService.getByCompanyId(companyId));
+    }
+    
     @Operation(summary = "Получить всех пользователей", description = "Возвращает список всех пользователей")
     @ApiResponse(responseCode = "200", description = "Список пользователей",
             content = @Content(array = @ArraySchema(schema = @Schema(implementation = UserReadResponse.class))))

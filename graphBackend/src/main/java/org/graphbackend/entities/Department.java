@@ -1,12 +1,16 @@
 package org.graphbackend.entities;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "departments")
@@ -15,7 +19,7 @@ import lombok.ToString;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(of = "id")
-@ToString(exclude = {"company", "head"})
+@ToString(exclude = {"company", "head", "employers"})
 public class Department {
 
     @Id
@@ -32,4 +36,13 @@ public class Department {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "head_id")
     private User head;
+
+    @OneToMany(mappedBy = "department", fetch = FetchType.LAZY)
+    private List<User> employers = new ArrayList<>();
+
+    public Department(Company company, @NotBlank String name, User head) {
+        this.company = company;
+        this.name = name;
+        this.head = head;
+    }
 }

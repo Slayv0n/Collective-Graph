@@ -28,7 +28,7 @@ CREATE TABLE users (
     department_id  INTEGER,
     name           VARCHAR(256) NOT NULL,
     email          VARCHAR(256) NOT NULL UNIQUE,
-    hash_password  VARCHAR(512) NOT NULL,
+    hash_password  VARCHAR(512),
     role           VARCHAR(64) NOT NULL DEFAULT 'EMPLOYEE',
     position       VARCHAR(256),
     created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -66,7 +66,7 @@ CREATE TABLE skills (
         UNIQUE (company_id, name)
 );
 
--- 5. Навыки сотрудников (матрица компетенций)
+-- 5. Навыки сотрудников
 CREATE TABLE user_skills (
     user_id     INTEGER NOT NULL,
     skill_id    INTEGER NOT NULL,
@@ -189,6 +189,24 @@ CREATE TABLE audit_log (
             ON DELETE SET NULL
 );
 
+--10. Сессии пользователей
+CREATE TABLE user_sessions (
+                               id          SERIAL PRIMARY KEY,
+                               user_id     INTEGER NOT NULL,
+                               token_hash  VARCHAR(512) NOT NULL,
+                               device_info VARCHAR(256),
+                               ip_address  VARCHAR(64),
+                               created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+                               CONSTRAINT fk_user_sessions_user
+                                   FOREIGN KEY (user_id)
+                                       REFERENCES users (id)
+                                       ON UPDATE CASCADE
+                                       ON DELETE CASCADE
+);
+
+CREATE INDEX idx_user_sessions_user ON user_sessions(user_id);
+CREATE INDEX idx_user_sessions_token_hash ON user_sessions(token_hash);
 CREATE INDEX idx_users_company ON users (company_id);
 CREATE INDEX idx_users_department ON users (department_id);
 CREATE INDEX idx_departments_company ON departments (company_id);

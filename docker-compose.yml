@@ -17,6 +17,8 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    networks:
+      - graph-network
 
   backend:
     build:
@@ -31,12 +33,15 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-graph}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      JAVA_OPTS: ${JAVA_OPTS:-}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
+    networks:
+      - graph-network
 
   frontend:
     build:
-      context: .
+      context: ./graphFrontend
       dockerfile: Dockerfile
     container_name: graph-frontend
     restart: unless-stopped
@@ -44,6 +49,12 @@ services:
       - backend
     ports:
       - "${FRONTEND_PORT:-80}:80"
+    networks:
+      - graph-network
+
+networks:
+  graph-network:
+    driver: bridge
 
 volumes:
   postgres_data:

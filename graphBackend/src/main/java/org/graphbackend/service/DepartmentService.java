@@ -2,10 +2,7 @@ package org.graphbackend.service;
 
 import org.graphbackend.dto.request.DepartmentCreateRequest;
 import org.graphbackend.dto.request.DepartmentUpdateRequest;
-import org.graphbackend.dto.response.DepartmentDetailResponse;
-import org.graphbackend.dto.response.DepartmentListResponse;
-import org.graphbackend.dto.response.DepartmentResponse;
-import org.graphbackend.dto.response.DepartmentUserResponse;
+import org.graphbackend.dto.response.*;
 import org.graphbackend.entities.Company;
 import org.graphbackend.entities.Department;
 import org.graphbackend.entities.User;
@@ -17,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -45,18 +43,40 @@ public class DepartmentService {
                     HttpStatus.CONFLICT, "Department with name '" + request.name() + "' already exists in this company");
         }
 
-        Department department = new Department();
-        department.setCompany(company);
-        department.setName(request.name());
+        User head = userRepository.findById(request.headId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Head user not found: " + request.headId()));
 
-        if (request.headId() != null) {
-            User head = userRepository.findById(request.headId())
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND, "Head user not found: " + request.headId()));
-            department.setHead(head);
-        }
+        departmentRepository.findByHeadId(request.headId()).ifPresent(oldDepartment -> {
+            if (!oldDepartment.getId().equals(request.headId())) {
+                oldDepartment.setHead(null);
+                departmentRepository.save(oldDepartment);
+            }
+        });
 
+        var department = new Department(company, request.name(), head);
         Department saved = departmentRepository.save(department);
+
+        List<User> usersToUpdate = new ArrayList<>();
+
+        head.setDepartment(department);
+        usersToUpdate.add(head);
+
+        if (request.employersIds() != null && !request.employersIds().isEmpty()) {
+            for (var employerId : request.employersIds()) {
+                if (employerId.equals(request.headId())) {
+                    continue;
+                }
+
+                User user = userRepository.findById(employerId)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND, "User not found: " + employerId));
+                user.setDepartment(department);
+                usersToUpdate.add(user);
+            }
+        }
+        userRepository.saveAll(usersToUpdate);
+
         return toResponse(saved);
     }
 
@@ -65,7 +85,7 @@ public class DepartmentService {
         Department department = departmentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found: " + id));
 
-        List<DepartmentUserResponse> employees = userRepository.findByDepartmentId(id).stream()
+        List<DepartmentUserResponse> employers = userRepository.findByDepartmentId(id).stream()
                 .map(user -> new DepartmentUserResponse(
                         user.getId(),
                         user.getName(),
@@ -78,22 +98,32 @@ public class DepartmentService {
                 department.getName(),
                 department.getCompany() == null ? null : department.getCompany().getId(),
                 headName(department.getHead()),
-                employees
+                employers
         );
     }
 
-    @Transactional(readOnly = true)
-    public List<DepartmentListResponse> getAll() {
-        return departmentRepository.findAll().stream()
+    @Transactional
+    public List<DepartmentListResponse> getByCompanyIdWithoutReadOnly(Integer companyId) {
+        var departments = departmentRepository.findByCompanyId(companyId);
+
+        return departments.stream()
                 .map(department -> {
-                    Long employeeCount = userRepository.countByDepartmentId(department.getId());
-                    return new DepartmentListResponse(
-                            department.getId(),
-                            department.getName(),
-                            department.getCompany() == null ? null : department.getCompany().getId(),
-                            headName(department.getHead()),
-                            employeeCount
-                    );
+                    var employers = userRepository.findByDepartmentId(department.getId());
+
+                    return toListResponse(department, employers);
+                })
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<DepartmentListResponse> getByCompanyId(Integer companyId) {
+        var departments = departmentRepository.findByCompanyId(companyId);
+
+        return departments.stream()
+                .map(department -> {
+                    var employers = userRepository.findByDepartmentId(department.getId());
+
+                    return toListResponse(department, employers);
                 })
                 .toList();
     }
@@ -159,6 +189,45 @@ public class DepartmentService {
         return getById(departmentId);
     }
 
+    private DepartmentListResponse toListResponse(Department department, List<User> employers) {
+        List<UserDepartmentResponse> finalEmployers = new ArrayList<>();
+
+        Integer headId = department.getHead() != null ? department.getHead().getId() : null;
+
+        if (department.getHead() != null) {
+            User head = department.getHead();
+            finalEmployers.add(new UserDepartmentResponse(
+                    head.getId(),
+                    head.getName(),
+                    head.getEmail(),
+                    head.getPosition() != null ? head.getPosition() : "Руководитель отдела"
+            ));
+        }
+
+        List<UserDepartmentResponse> otherEmployees = employers.stream()
+                .filter(emp -> !emp.getId().equals(headId))
+                .map(emp -> new UserDepartmentResponse(
+                        emp.getId(),
+                        emp.getName(),
+                        emp.getEmail(),
+                        emp.getPosition()
+                ))
+                .toList();
+
+        finalEmployers.addAll(otherEmployees);
+
+        String headNameStr = department.getHead() != null ? department.getHead().getName() : "Не назначен";
+
+        return new DepartmentListResponse(
+                department.getId(),
+                department.getName(),
+                department.getCompany().getId(),
+                headNameStr,
+                finalEmployers.size(),
+                5d,
+                finalEmployers
+        );
+    }
     private DepartmentResponse toResponse(Department department) {
         return new DepartmentResponse(
                 department.getId(),

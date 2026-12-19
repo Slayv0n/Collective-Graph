@@ -16,10 +16,14 @@
   --white-color-100: rgba(249, 249, 251, 1);
   --white-color-20: rgba(249, 249, 251, 0.2);
   --acsent-color-100: rgba(70, 87, 255, 1);
+  --acsent-color-80: rgba(70, 87, 255, 0.8);
   --acsent-color-50: rgba(70, 87, 255, 0.5);
+  --acsent-color-30: rgba(70, 87, 255, 0.3);
   --acsent-color-20: rgba(70, 87, 255, 0.2);
+  --acsent-color-10: rgba(70, 87, 255, 0.1);
   --acsent-color-5: rgba(70, 87, 255, 0.05);
   --black-color-100: rgba(2, 7, 58, 1);
+  --black-color-80: rgba(2, 7, 58, 0.8);
   --black-color-70: rgba(2, 7, 58, 0.7);
   --black-color-50: rgba(2, 7, 58, 0.5);
   --black-color-30: rgba(2, 7, 58, 0.3);
@@ -30,16 +34,17 @@
   --grade-grey: #B6B6B6;
   --grade-cyan: #5AAFC7;
   --grade-blue: #1B6AD2;
+  --error-message: #f13927
 }
 * {
-  font-family: 'Tilda Sans VF';
+  font-family: 'Tilda Sans VF', serif;
   letter-spacing: 0;
 }
 body {
   background-color: var(--white-color-100);
 }
 h1 {
-  font-family: 'Golos Text VF';
+  font-family: 'Golos Text VF', serif;
   letter-spacing: 0;
   font-size: 2.25rem;
   color: var(--black-color-100);
@@ -75,3 +80,14 @@ h1 {
 .pre-main-text {
   font-size: 1.25rem;
 }
+.error-field {
+  color: var(--error-message);
+  margin-left: 1rem;
+  font-size: 0.875rem;
+}
+
+.grade-color-red { color: var(--grade-red); }
+.grade-color-orange { color: var(--grade-orange); }
+.grade-color-grey { color: var(--grade-grey); }
+.grade-color-cyan { color: var(--grade-cyan); }
+.grade-color-blue { color: var(--grade-blue); }

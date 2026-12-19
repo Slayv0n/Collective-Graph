@@ -8,12 +8,12 @@ import ReactFlow, {
     useEdgesState
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-import Node from '../components/Node'
-import IconInput from '../components/IconInput';
+import Node from '../components/Node/Node.jsx'
+import IconInput from '../components/IconInput/IconInput.jsx';
 import gradeLine from '../assets/icons/grade line.svg'
 import search from '../assets/icons/search.svg'
 import plus from '../assets/icons/plus.svg'
-import CreateProjectModal from '../components/CreateProjectModal';
+import CreateProjectModal from '../components/CreateProjectModal/CreateProjectModal.jsx';
 
 function GraphPage() {
     const [activeFilter, setActiveFilter] = useState('all');

@@ -24,4 +24,7 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, Pr
     Integer countByProjectId(Integer projectId);
 
     List<ProjectMember> findAllByProjectIn(List<Project> projects);
+
+    @Query("SELECT DISTINCT pm.project FROM ProjectMember pm WHERE pm.user.id = ?1")
+    List<Project> findProjectsByUserId(Integer userId);
 }

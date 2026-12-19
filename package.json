@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "final-form": "^5.0.1",
+    "react-final-form": "^7.0.1"
+  }
+}
