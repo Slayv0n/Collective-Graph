@@ -14,7 +14,7 @@ import Node from "../components/Node/Node.jsx";
 import "./AccountPage.css";
 
 const formatDate = (dateString) => {
-    if (!dateString) return "По настоящее время";
+    if (!dateString) return "          ";
     const [year, month, day] = dateString.split('-');
     return `${day}.${month}.${year}`;
 };
@@ -218,7 +218,6 @@ function AccountPage() {
                                     <h1 className="account-name">{employee.name}</h1>
                                 )}
 
-                                {/* ✅ КНОПКА РЕДАКТИРОВАНИЯ / СОХРАНЕНИЯ */}
                                 {isOwner && (
                                     <button 
                                         className="change-button" 
@@ -238,7 +237,6 @@ function AccountPage() {
                                 )}
                             </div>
                             
-                            {/* ✅ РЕЖИМ РЕДАКТИРОВАНИЯ ПОЧТЫ С REGISTER */}
                             {isEditing ? (
                                 <>
                                     <input

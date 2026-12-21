@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 @font-face {
   font-family: "Golos Text VF";
   src: url('./assets/fonts/golos-text_vf.ttf');
@@ -12,6 +14,7 @@
   font-style: normal;
   font-display: swap;
 }
+
 :root {
   --white-color-100: rgba(249, 249, 251, 1);
   --white-color-20: rgba(249, 249, 251, 0.2);

@@ -77,8 +77,8 @@ function GraphPage() {
                 </span>
             </div>
             <div className="main-container">
-                <div className='add-worker-container'>
-                    <button className='add-worker-button'>
+                <div className='add-project-container'>
+                    <button className='add-project-button'>
                         <img className='plus-image' src={plus} onClick={() => setOpenCreateProject(true)}/>
                     </button>
                 </div>

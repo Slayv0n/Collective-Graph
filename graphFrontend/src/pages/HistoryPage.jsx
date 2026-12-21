@@ -93,7 +93,7 @@ function HistoryPage() {
                         key={project.id}
                         {...project}
                         onCardClick={() => setSelectedProject(project)}
-                        onMenuClick={() => console.log('Меню для:', project.projectName)}
+                        onMenuClick={() => console.log('Меню для:', project.name)}
                     />
                 ))}
                 <ProjectModal

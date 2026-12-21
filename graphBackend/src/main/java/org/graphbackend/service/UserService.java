@@ -76,6 +76,10 @@ public class UserService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
             }
 
+            if (userRepository.existsByCompanyIdAndName(employee.companyId(), employee.name())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "User with this name already exists");
+            }
+
             Company company = companyRepository.findById(employee.companyId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Company not found: " + employee.companyId()));
 

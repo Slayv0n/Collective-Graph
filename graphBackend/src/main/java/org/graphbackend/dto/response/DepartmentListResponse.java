@@ -17,6 +17,9 @@ public record DepartmentListResponse(
         @JsonProperty("headName")
         String headName,
 
+        @JsonProperty("headId")
+        Integer headId,
+
         @JsonProperty("employeeCount")
         Integer employeeCount,
 

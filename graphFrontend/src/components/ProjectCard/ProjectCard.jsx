@@ -8,6 +8,8 @@ function ProjectCard({
     teamQuantity,
     teamGrade,
     gradeColor,
+    startDate,
+    endDate,
     onMenuClick,
     onCardClick
 }) {
@@ -41,9 +43,9 @@ function ProjectCard({
                 </div>
                 <div className="info-container">
                     <div className="info-title">Уровень команды</div>
-                    <div className={
-                        'grade-text grade-number grade-color-' + gradeColor
-                    }>{teamGrade}</div>
+                    <div className={'grade-text grade-number grade-color-' + gradeColor}>
+                        {teamGrade}
+                    </div>
                 </div>
                 <div className="info-container date">
                     <div className="info-title">Дата начала - завершения</div>

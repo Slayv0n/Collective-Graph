@@ -1,0 +1,93 @@
+<!-- wp:html -->
+<header class="cg-header">
+  <div class="cg-header-left">
+    <img src="https://via.placeholder.com/40x40/4657FF/ffffff?text=CG" class="cg-logo" alt="Logo" />
+    <nav class="cg-nav">
+      <a href="/">Корпоративный граф</a>
+      <a href="/projects">История проектов</a>
+      <a href="/departments" class="active">Отделы и сотрудники</a>
+    </nav>
+  </div>
+  <div class="cg-header-right">
+    <button class="cg-btn-add-employee"><span>+</span> Добавить сотрудника</button>
+    <button class="cg-btn-login"><span>👤</span> Вход</button>
+  </div>
+</header>
+<div class="cg-text-container">
+  <h1 class="cg-main-text">Отделы</h1>
+  <span class="cg-pre-main-text">Создавайте отделы и добавляйте сотрудников</span>
+</div>
+<div class="cg-main-container">
+  <div class="cg-buttons-container">
+    <input type="text" class="cg-search-input" placeholder="Найти отдел или сотрудника" />
+    <button class="cg-btn-add-employee" style="padding:0.5rem 1rem;font-size:0.9rem;"><span>+</span> Добавить отдел</button>
+  </div>
+  <div class="cg-department-card" onclick="this.classList.toggle('is-selected')">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <span class="cg-card-title">Отдел разработки</span>
+        <span class="cg-card-subtitle">Руководитель: Иван Петров</span>
+      </div>
+      <div style="display:flex;gap:1rem;align-items:center;">
+        <div style="display:flex;flex-direction:column;gap:0.25rem;">
+          <span style="font-size:0.875rem;color:var(--black-color-50);">Численность</span>
+          <span class="cg-info-value" style="font-size:1rem;">12</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.25rem;">
+          <span style="font-size:0.875rem;color:var(--black-color-50);">Связность</span>
+          <span class="cg-grade-text cg-grade-blue">8.5</span>
+        </div>
+        <span style="width:24px;height:24px;background:var(--acsent-color-100);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;">▼</span>
+      </div>
+    </div>
+    <div style="margin-top:1rem;border-top:1px solid var(--black-color-15);padding-top:1rem;display:flex;flex-direction:column;gap:0.75rem;">
+      <div style="display:flex;align-items:center;gap:1rem;padding:0.75rem;background:var(--acsent-color-5);border-radius:16px;cursor:pointer;">
+        <span style="font-weight:500;color:var(--black-color-100);">Анна Михайлова</span>
+        <span style="font-size:0.875rem;color:var(--black-color-70);">Senior Developer</span>
+        <span style="font-size:0.875rem;color:var(--black-color-50);margin-left:auto;">anna@company.com</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:1rem;padding:0.75rem;background:var(--acsent-color-5);border-radius:16px;cursor:pointer;">
+        <span style="font-weight:500;color:var(--black-color-100);">Дмитрий Волков</span>
+        <span style="font-size:0.875rem;color:var(--black-color-70);">Frontend Developer</span>
+        <span style="font-size:0.875rem;color:var(--black-color-50);margin-left:auto;">dmitry@company.com</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:1rem;padding:0.75rem;background:var(--acsent-color-5);border-radius:16px;cursor:pointer;">
+        <span style="font-weight:500;color:var(--black-color-100);">Ольга Цветаева</span>
+        <span style="font-size:0.875rem;color:var(--black-color-70);">Backend Developer</span>
+        <span style="font-size:0.875rem;color:var(--black-color-50);margin-left:auto;">olga@company.com</span>
+      </div>
+    </div>
+  </div>
+  <div class="cg-department-card" onclick="this.classList.toggle('is-selected')">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <span class="cg-card-title">Отдел дизайна</span>
+        <span class="cg-card-subtitle">Руководитель: Елена Сидорова</span>
+      </div>
+      <div style="display:flex;gap:1rem;align-items:center;">
+        <div style="display:flex;flex-direction:column;gap:0.25rem;">
+          <span style="font-size:0.875rem;color:var(--black-color-50);">Численность</span>
+          <span class="cg-info-value" style="font-size:1rem;">6</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.25rem;">
+          <span style="font-size:0.875rem;color:var(--black-color-50);">Связность</span>
+          <span class="cg-grade-text cg-grade-cyan">7.2</span>
+        </div>
+        <span style="width:24px;height:24px;background:var(--acsent-color-100);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;">▼</span>
+      </div>
+    </div>
+    <div style="margin-top:1rem;border-top:1px solid var(--black-color-15);padding-top:1rem;display:flex;flex-direction:column;gap:0.75rem;">
+      <div style="display:flex;align-items:center;gap:1rem;padding:0.75rem;background:var(--acsent-color-5);border-radius:16px;cursor:pointer;">
+        <span style="font-weight:500;color:var(--black-color-100);">Мария Козлова</span>
+        <span style="font-size:0.875rem;color:var(--black-color-70);">UI/UX Designer</span>
+        <span style="font-size:0.875rem;color:var(--black-color-50);margin-left:auto;">maria@company.com</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:1rem;padding:0.75rem;background:var(--acsent-color-5);border-radius:16px;cursor:pointer;">
+        <span style="font-weight:500;color:var(--black-color-100);">Петр Николаев</span>
+        <span style="font-size:0.875rem;color:var(--black-color-70);">Art Director</span>
+        <span style="font-size:0.875rem;color:var(--black-color-50);margin-left:auto;">petr@company.com</span>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- /wp:html -->

@@ -1,13 +1,13 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { jwtDecode } from "jwt-decode";
-import { useAuth } from "../../AuthContext"; // Проверьте путь к вашему контексту
+import { useAuth } from "../../AuthContext";
 import x from "../../assets/icons/x.svg";
 import down from "../../assets/icons/arr-down.svg";
 import IconInput from "../IconInput/IconInput.jsx";
 import "./CreateDepartmentModal.css";
 
-function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
+function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated, existingDepartments = [] }) {
     const { user, isLoading } = useAuth();
 
     const {
@@ -41,57 +41,62 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
     const [selectedEmployers, setSelectedEmployers] = useState([]);
     const empRef = useRef(null);
 
-    // Состояния для ошибок
     const [headNotFoundError, setHeadNotFoundError] = useState(false);
     const [headConflictError, setHeadConflictError] = useState(false);
     const [empNotFoundError, setEmpNotFoundError] = useState(false);
     const [empConflictError, setEmpConflictError] = useState(false);
 
+    const occupiedEmployeeIds = useMemo(() => {
+        const ids = new Set();
+        existingDepartments.forEach(dept => {
+            if (dept.headId) ids.add(dept.headId);
+            (dept.employers || []).forEach(emp => ids.add(emp.id));
+        });
+        return ids;
+    }, [existingDepartments]);
+
     useEffect(() => {
         if (!isOpen) return;
-        if (isLoading) return;
+
+
+        reset({
+            name: "",
+            headName: "",
+            employers: []
+        });
+        setSelectedHead(null);
+        setHeadQuery("");
+        setSelectedEmployers([]);
+        setEmpQuery("");
+        setApiError(null);
 
         let currentCompanyId = user?.companyId;
-
         if (!currentCompanyId) {
             const token = localStorage.getItem('access_token');
             if (token) {
                 try {
                     const decoded = jwtDecode(token);
                     currentCompanyId = decoded.companyId;
-                } catch (e) {
-                    console.error("Ошибка резервного декодирования токена", e);
-                }
+                } catch (e) { console.error(e); }
             }
         }
 
         if (!currentCompanyId) {
-            setApiError("Не удалось определить компанию. Пожалуйста, войдите в систему заново.");
+            setApiError("Не удалось определить компанию.");
             return;
         }
 
         setIsLoadingEmployees(true);
-        setApiError(null);
 
         fetch(`http://localhost:8080/api/users/get/company/${currentCompanyId}`, {
             headers: { 'Authorization': `Bearer ${localStorage.getItem('access_token')}` }
         })
-            .then(response => {
-                if (!response.ok) throw new Error("Ошибка загрузки сотрудников");
-                return response.json();
-            })
-            .then(data => {
-                setAllEmployees(data);
-            })
-            .catch(err => {
-                console.error(err);
-                setApiError("Не удалось загрузить список сотрудников");
-            })
-            .finally(() => {
-                setIsLoadingEmployees(false);
-            });
+            .then(response => response.json())
+            .then(data => setAllEmployees(data))
+            .catch(err => setApiError("Ошибка загрузки списка"))
+            .finally(() => setIsLoadingEmployees(false));
 
-    }, [isOpen, user, isLoading]);
+    }, [isOpen, user]);
 
     useEffect(() => {
         if (isOpen) {
@@ -102,9 +107,7 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
     }, [isOpen]);
 
     useEffect(() => {
-        const handleEsc = (e) => {
-            if (e.key === 'Escape') onClose();
-        };
+        const handleEsc = (e) => { if (e.key === 'Escape') onClose(); };
         window.addEventListener('keydown', handleEsc);
         return () => window.removeEventListener('keydown', handleEsc);
     }, [onClose]);
@@ -118,35 +121,32 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // ✅ 1. ФИЛЬТР ДЛЯ РУКОВОДИТЕЛЯ: добавлено !emp.departmentId
     useEffect(() => {
         if (!allEmployees.length) return;
         const selectedIds = new Set(selectedEmployers.map(e => e.id));
         setHeadFiltered(allEmployees.filter(emp =>
-            !emp.departmentId && // <-- ТОЛЬКО СОТРУДНИКИ БЕЗ ОТДЕЛА
+            !occupiedEmployeeIds.has(emp.id) &&
             !selectedIds.has(emp.id) &&
             emp.name.toLowerCase().includes(headQuery.toLowerCase())
         ));
-    }, [headQuery, allEmployees, selectedEmployers]);
+    }, [headQuery, allEmployees, selectedEmployers, occupiedEmployeeIds]);
 
-    // ✅ 2. ФИЛЬТР ДЛЯ СОТРУДНИКОВ: добавлено !emp.departmentId
     useEffect(() => {
         if (!allEmployees.length) return;
         const selectedIds = new Set(selectedEmployers.map(e => e.id));
         setEmpFiltered(allEmployees.filter(emp =>
-            !emp.departmentId && // <-- ТОЛЬКО СОТРУДНИКИ БЕЗ ОТДЕЛА
+            !occupiedEmployeeIds.has(emp.id) &&
             !selectedIds.has(emp.id) &&
             emp.id !== selectedHead?.id &&
             emp.name.toLowerCase().includes(empQuery.toLowerCase())
         ));
-    }, [empQuery, selectedEmployers, allEmployees, selectedHead]);
+    }, [empQuery, allEmployees, selectedEmployers, selectedHead, occupiedEmployeeIds]);
 
     const handleHeadSelect = (employee) => {
         setSelectedHead(employee);
         setHeadQuery(employee.name);
         setValue("headName", employee.name, { shouldValidate: true });
         setHeadDropdownOpen(false);
-
         if (selectedEmployers.some(e => e.id === employee.id)) {
             const newEmployers = selectedEmployers.filter(e => e.id !== employee.id);
             setSelectedEmployers(newEmployers);
@@ -160,7 +160,6 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
         setValue("employers", newEmployers, { shouldValidate: true });
         setEmpQuery("");
         setEmpDropdownOpen(false);
-
         if (selectedHead?.id === employee.id) {
             setSelectedHead(null);
             setHeadQuery("");
@@ -174,84 +173,51 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
         setValue("employers", newEmployers, { shouldValidate: true });
     };
 
-    // ✅ 3. BLUR ДЛЯ РУКОВОДИТЕЛЯ: добавлено !emp.departmentId в поиск точного совпадения
     const handleHeadBlur = () => {
         if (!headQuery.trim()) return;
-
         const exactMatch = allEmployees.find(emp =>
-            !emp.departmentId && // <-- ПРОВЕРКА, ЧТО У СОТРУДНИКА НЕТ ОТДЕЛА
+            !emp.departmentId &&
             emp.name.toLowerCase() === headQuery.trim().toLowerCase()
         );
-
         if (exactMatch) {
             if (selectedEmployers.some(e => e.id === exactMatch.id)) {
-                setHeadQuery("");
-                setValue("headName", "", { shouldValidate: true });
-                setHeadConflictError(true);
-                setTimeout(() => setHeadConflictError(false), 3000);
-            } else {
-                handleHeadSelect(exactMatch);
-            }
+                setHeadQuery(""); setValue("headName", "", { shouldValidate: true });
+                setHeadConflictError(true); setTimeout(() => setHeadConflictError(false), 3000);
+            } else { handleHeadSelect(exactMatch); }
         } else {
-            setHeadQuery("");
-            setValue("headName", "", { shouldValidate: true });
-            setHeadNotFoundError(true);
-            setTimeout(() => setHeadNotFoundError(false), 3000);
+            setHeadQuery(""); setValue("headName", "", { shouldValidate: true });
+            setHeadNotFoundError(true); setTimeout(() => setHeadNotFoundError(false), 3000);
         }
     };
 
-    // ✅ 4. ENTER ДЛЯ СОТРУДНИКОВ: добавлено !emp.departmentId в поиск точного совпадения
     const handleEmpKeyDown = (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
             if (!empQuery.trim()) return;
-
             const exactMatch = allEmployees.find(emp =>
-                !emp.departmentId && // <-- ПРОВЕРКА, ЧТО У СОТРУДНИКА НЕТ ОТДЕЛА
+                !emp.departmentId &&
                 emp.name.toLowerCase() === empQuery.trim().toLowerCase()
             );
-
             if (exactMatch) {
-                if (exactMatch.id === selectedHead?.id) {
-                    setEmpQuery("");
-                    setEmpConflictError(true);
-                    setTimeout(() => setEmpConflictError(false), 3000);
-                } else if (selectedEmployers.some(e => e.id === exactMatch.id)) {
-                    setEmpQuery("");
-                    setEmpConflictError(true);
-                    setTimeout(() => setEmpConflictError(false), 3000);
-                } else {
-                    handleEmployeeSelect(exactMatch);
-                }
+                if (exactMatch.id === selectedHead?.id || selectedEmployers.some(e => e.id === exactMatch.id)) {
+                    setEmpQuery(""); setEmpConflictError(true); setTimeout(() => setEmpConflictError(false), 3000);
+                } else { handleEmployeeSelect(exactMatch); }
             } else {
-                setEmpQuery("");
-                setEmpNotFoundError(true);
-                setTimeout(() => setEmpNotFoundError(false), 3000);
+                setEmpQuery(""); setEmpNotFoundError(true); setTimeout(() => setEmpNotFoundError(false), 3000);
             }
         }
     };
 
     const onSubmit = async (data) => {
         setApiError(null);
-
-        if (!selectedHead) {
-            setApiError("Пожалуйста, выберите руководителя из списка");
-            return;
-        }
+        if (!selectedHead) { setApiError("Выберите руководителя"); return; }
 
         let currentCompanyId = user?.companyId;
         if (!currentCompanyId) {
             const token = localStorage.getItem('access_token');
             if (token) {
-                try {
-                    currentCompanyId = jwtDecode(token).companyId;
-                } catch (e) { }
+                try { currentCompanyId = jwtDecode(token).companyId; } catch(e){}
             }
-        }
-
-        if (!currentCompanyId) {
-            setApiError("Критическая ошибка: не удалось определить компанию");
-            return;
         }
 
         const payload = {
@@ -276,28 +242,38 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
                 throw new Error(errorData.message || `Ошибка сервера: ${response.status}`);
             }
 
+            // ✅ Локально обновляем allEmployees, чтобы добавленные сотрудники не показывались
+            const newDepartmentId = response.headers.get('Location')?.split('/').pop(); // если бэкенд возвращает ID в Location
+            // Или используем любой доступный ID нового отдела
+            
+            setAllEmployees(prev => prev.map(emp => {
+                // Руководитель
+                if (emp.id === selectedHead.id) {
+                    return { ...emp, departmentId: newDepartmentId || 'new' };
+                }
+                // Сотрудники
+                if (data.employers.some(e => e.id === emp.id)) {
+                    return { ...emp, departmentId: newDepartmentId || 'new' };
+                }
+                return emp;
+            }));
+
             if (onDepartmentCreated) {
-                onDepartmentCreated();
+                await onDepartmentCreated();
             }
 
-            // Сброс всех локальных состояний при успешном создании
             reset();
             setSelectedHead(null);
             setHeadQuery("");
             setSelectedEmployers([]);
             setEmpQuery("");
-            setApiError(null);
-            setHeadConflictError(false);
-            setEmpConflictError(false);
-
             onClose();
 
         } catch (error) {
             console.error("Ошибка создания отдела:", error);
-            setApiError(error.message || "Не удалось создать отдел. Попробуйте снова.");
+            setApiError(error.message || "Не удалось создать отдел.");
         }
     };
-
     if (!isOpen) return null;
 
     return (
@@ -356,11 +332,7 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
                                     {headDropdownOpen && headFiltered.length > 0 && (
                                         <div className="dropdown-list">
                                             {headFiltered.map(emp => (
-                                                <div
-                                                    key={emp.id}
-                                                    className="dropdown-item"
-                                                    onClick={() => handleHeadSelect(emp)}
-                                                >
+                                                <div key={emp.id} className="dropdown-item" onClick={() => handleHeadSelect(emp)}>
                                                     <span className="dropdown-name">{emp.name}</span>
                                                     <span className="dropdown-position">{emp.position || emp.role}</span>
                                                 </div>
@@ -368,8 +340,8 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
                                         </div>
                                     )}
                                 </div>
-                                {headNotFoundError && <span className="error-field">Сотрудник не найден в системе</span>}
-                                {headConflictError && <span className="error-field">Этот человек уже добавлен в сотрудники</span>}
+                                {headNotFoundError && <span className="error-field">Сотрудник не найден</span>}
+                                {headConflictError && <span className="error-field">Уже в списке сотрудников</span>}
                                 {errors.headName && !headNotFoundError && !headConflictError && <span className="error-field">{errors.headName.message}</span>}
                             </div>
 
@@ -390,18 +362,12 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
                                             setEmpDropdownOpen(true);
                                         }}
                                         onFocus={() => !(isLoading || isLoadingEmployees) && setEmpDropdownOpen(true)}
-                                        onBlur={() => { }}
                                         onKeyDown={handleEmpKeyDown}
                                     />
-
                                     {empDropdownOpen && empFiltered.length > 0 && (
                                         <div className="dropdown-list">
                                             {empFiltered.map(emp => (
-                                                <div
-                                                    key={emp.id}
-                                                    className="dropdown-item"
-                                                    onClick={() => handleEmployeeSelect(emp)}
-                                                >
+                                                <div key={emp.id} className="dropdown-item" onClick={() => handleEmployeeSelect(emp)}>
                                                     <span className="dropdown-name">{emp.name}</span>
                                                     <span className="dropdown-position">{emp.position || emp.role}</span>
                                                 </div>
@@ -409,22 +375,15 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
                                         </div>
                                     )}
                                 </div>
-
-                                {empNotFoundError && <span className="error-field">Сотрудник не найден в системе</span>}
-                                {empConflictError && <span className="error-field">Этот человек уже является руководителем или добавлен в список</span>}
+                                {empNotFoundError && <span className="error-field">Сотрудник не найден</span>}
+                                {empConflictError && <span className="error-field">Уже выбран</span>}
 
                                 {selectedEmployers.length > 0 && (
                                     <div className="selected-employees">
                                         {selectedEmployers.map(emp => (
                                             <div key={emp.id} className="employee-tag">
                                                 <span className="employee-tag-name">{emp.name}</span>
-                                                <button
-                                                    type="button"
-                                                    className="employee-tag-remove"
-                                                    onClick={() => handleEmployeeRemove(emp.id)}
-                                                >
-                                                    ×
-                                                </button>
+                                                <button type="button" className="employee-tag-remove" onClick={() => handleEmployeeRemove(emp.id)}>×</button>
                                             </div>
                                         ))}
                                     </div>
@@ -432,34 +391,13 @@ function CreateDepartmentModal({ isOpen, onClose, onDepartmentCreated }) {
                             </div>
                         </div>
 
-                        {apiError && (
-                            <div className="api-error-message">
-                                {apiError}
-                            </div>
-                        )}
+                        {apiError && <div className="api-error-message">{apiError}</div>}
 
                         <div className="department-buttons-container">
-                            <button
-                                type="button"
-                                className="cancel-department-button"
-                                onClick={() => {
-                                    reset();
-                                    setSelectedHead(null);
-                                    setHeadQuery("");
-                                    setSelectedEmployers([]);
-                                    setEmpQuery("");
-                                    setApiError(null);
-                                    onClose();
-                                }}
-                                disabled={isSubmitting}
-                            >
+                            <button type="button" className="cancel-department-button" onClick={onClose} disabled={isSubmitting}>
                                 Отменить
                             </button>
-                            <button
-                                type="submit"
-                                className="submit-department-button"
-                                disabled={!isValid || isSubmitting || isLoading || isLoadingEmployees}
-                            >
+                            <button type="submit" className="submit-department-button" disabled={!isValid || isSubmitting || isLoading || isLoadingEmployees}>
                                 {isSubmitting ? "Создание..." : "Создать"}
                             </button>
                         </div>

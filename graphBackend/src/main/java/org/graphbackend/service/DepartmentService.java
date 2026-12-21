@@ -15,7 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class DepartmentService {
@@ -98,6 +101,7 @@ public class DepartmentService {
                 department.getName(),
                 department.getCompany() == null ? null : department.getCompany().getId(),
                 headName(department.getHead()),
+                department.getHead().getId(),
                 employers
         );
     }
@@ -129,34 +133,70 @@ public class DepartmentService {
     }
 
     @Transactional
-    public DepartmentResponse update(Integer id, DepartmentUpdateRequest dto) {
+    public DepartmentResponse update(Integer id, DepartmentUpdateRequest request) {
         Department department = departmentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found: " + id));
 
-        Company company = companyRepository.findById(dto.companyId())
+        departmentRepository.findByNameAndCompanyId(request.name(), department.getCompany().getId())
+                .ifPresent(existing -> {
+                    if (!existing.getId().equals(department.getId())) {
+                        throw new ResponseStatusException(
+                                HttpStatus.CONFLICT,
+                                "Department with name '" + request.name() + "' already exists in this company"
+                        );
+                    }
+                });
+
+        User head = userRepository.findById(request.headId())
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Company not found: " + dto.companyId()));
+                        HttpStatus.NOT_FOUND, "Head user not found: " + request.headId()));
 
-        if (!dto.name().equals(department.getName())
-                && departmentRepository.existsByNameAndCompanyId(dto.name(), company.getId())) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Department with name '" + dto.name() + "' already exists in this company");
+        departmentRepository.findByHeadId(request.headId()).ifPresent(oldDepartment -> {
+            if (!oldDepartment.getId().equals(department.getId())) {
+                oldDepartment.setHead(null);
+            }
+        });
+
+        department.setName(request.name());
+        department.setHead(head);
+
+        head.setDepartment(department);
+        userRepository.save(head);
+
+        if (request.employersIds() != null) {
+            Set<Integer> newEmployeeIds = new HashSet<>(request.employersIds());
+
+            Set<User> currentEmployees = new HashSet<>(userRepository.findByDepartmentId(department.getId()));
+            Set<Integer> currentEmployeeIds = currentEmployees.stream()
+                    .map(User::getId)
+                    .collect(Collectors.toSet());
+
+            for (User employee : currentEmployees) {
+                if (!newEmployeeIds.contains(employee.getId())) {
+                    employee.setDepartment(null);
+                }
+            }
+
+            Set<Integer> idsToAdd = newEmployeeIds.stream()
+                    .filter(eid -> !currentEmployeeIds.contains(eid))
+                    .collect(Collectors.toSet());
+
+            if (!idsToAdd.isEmpty()) {
+                List<User> newEmployees = userRepository.findAllById(idsToAdd);
+
+                if (newEmployees.size() != idsToAdd.size()) {
+                    Set<Integer> foundIds = newEmployees.stream().map(User::getId).collect(Collectors.toSet());
+                    idsToAdd.removeAll(foundIds);
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Employees not found: " + idsToAdd);
+                }
+
+                for (User emp : newEmployees) {
+                    emp.setDepartment(department);
+                }
+            }
         }
 
-        department.setName(dto.name());
-        department.setCompany(company);
-
-        if (dto.headId() != null) {
-            User head = userRepository.findById(dto.headId())
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND, "Head user not found: " + dto.headId()));
-            department.setHead(head);
-        } else {
-            department.setHead(null);
-        }
-
-        Department saved = departmentRepository.save(department);
-        return toResponse(saved);
+        return toResponse(department);
     }
 
     @Transactional
@@ -192,7 +232,7 @@ public class DepartmentService {
     private DepartmentListResponse toListResponse(Department department, List<User> employers) {
         List<UserDepartmentResponse> finalEmployers = new ArrayList<>();
 
-        Integer headId = department.getHead() != null ? department.getHead().getId() : null;
+        Integer headId = department.getHead() != null ? department.getHead().getId() : 0;
 
         if (department.getHead() != null) {
             User head = department.getHead();
@@ -223,11 +263,13 @@ public class DepartmentService {
                 department.getName(),
                 department.getCompany().getId(),
                 headNameStr,
+                headId,
                 finalEmployers.size(),
                 5d,
                 finalEmployers
         );
     }
+
     private DepartmentResponse toResponse(Department department) {
         return new DepartmentResponse(
                 department.getId(),

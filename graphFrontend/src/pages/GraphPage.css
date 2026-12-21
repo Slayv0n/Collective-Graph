@@ -49,17 +49,17 @@
         display: none;
     }
 }
-.add-worker-container {
+.add-project-container {
     position: absolute;
-    right: 64px;
+    right: 60px;
     background-color: var(--white-color-100);
-    padding: 0 0.5rem 0.75rem 0.75rem;
+    padding: 0 0.75rem 0.75rem 0.75rem;
     border: solid var(--acsent-color-50);
     border-width: 0 0 2px 2px;
     border-bottom-left-radius: 32px;
     z-index: 1;
 }
-.add-worker-button {
+.add-project-button {
     display: flex;
     align-items: center;
     justify-content: center;

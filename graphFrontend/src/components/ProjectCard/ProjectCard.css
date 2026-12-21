@@ -11,7 +11,7 @@
 }
 .project-container:hover {
     cursor: pointer;
-    transform: scale(1.02);
+    background-color: var(--acsent-color-5);
 }
 .project-container .top-container {
     display: flex;

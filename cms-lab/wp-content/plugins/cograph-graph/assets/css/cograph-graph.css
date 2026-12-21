@@ -1,0 +1,418 @@
+.cg-graph-shell {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: "Tilda Sans VF", "Segoe UI", system-ui, sans-serif;
+}
+
+.cg-graph-shell * {
+  box-sizing: border-box;
+}
+
+.cg-graph-container {
+  position: relative;
+  width: 100%;
+  min-height: 360px;
+  background-color: rgba(2, 7, 58, 0.04);
+  background-image:
+    linear-gradient(rgba(70, 87, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(70, 87, 255, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+  border-radius: 32px;
+  overflow: hidden;
+  border: 2px solid rgba(70, 87, 255, 0.5);
+  user-select: none;
+}
+
+.cg-graph-compact .cg-graph-container {
+  border-radius: 24px;
+}
+
+.cg-graph-canvas {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.cg-graph-canvas.is-panning {
+  cursor: grabbing;
+}
+
+.cg-graph-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Фильтры (Все / Проект / Отдел) */
+.cg-graph-filters {
+  display: flex;
+  align-items: flex-start;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+}
+
+.cg-graph-filter {
+  background-color: rgba(249, 249, 251, 0.72);
+  backdrop-filter: blur(6px);
+  min-width: 7.5rem;
+  padding: 0.55rem 0.9rem;
+  border: solid rgba(70, 87, 255, 0.5);
+  border-width: 0 2px 2px 0;
+  border-bottom-right-radius: 8px;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: #02073a;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cg-graph-filter:hover {
+  background-color: rgba(70, 87, 255, 0.12);
+}
+
+.cg-graph-filter.active {
+  background-color: #4657ff;
+  color: #f9f9fb;
+  font-size: 1.12rem;
+}
+
+/* Поиск и выбор навыка */
+.cg-graph-search-wrap {
+  position: absolute;
+  right: 5rem;
+  top: 0.75rem;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+}
+
+.cg-graph-search-wrap.cg-search-right {
+  right: 1rem;
+}
+
+.cg-graph-search {
+  width: 220px;
+  padding: 0.5rem 2.2rem 0.5rem 0.95rem;
+  border-radius: 20px;
+  border: 1px solid rgba(2, 7, 58, 0.25);
+  background: rgba(249, 249, 251, 0.85);
+  backdrop-filter: blur(6px);
+  color: #02073a;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cg-graph-search:focus {
+  border-color: #4657ff;
+  box-shadow: 0 0 0 3px rgba(70, 87, 255, 0.15);
+}
+
+.cg-search-icon {
+  position: absolute;
+  right: 0.75rem;
+  pointer-events: none;
+}
+
+.cg-graph-skill-wrap {
+  position: absolute;
+  left: 1rem;
+  top: 0.75rem;
+  z-index: 4;
+}
+
+.cg-graph-skill-select {
+  padding: 0.5rem 0.9rem;
+  border-radius: 20px;
+  border: 1px solid rgba(2, 7, 58, 0.25);
+  background: rgba(249, 249, 251, 0.88);
+  color: #02073a;
+  font-size: 0.95rem;
+  outline: none;
+  cursor: pointer;
+}
+
+/* Кнопка добавления проекта в вырезе правого верхнего угла */
+.cg-add-worker-corner {
+  position: absolute;
+  right: 0;
+  top: 0;
+  background-color: #f9f9fb;
+  padding: 0 0 0.7rem 0.7rem;
+  border: solid rgba(70, 87, 255, 0.5);
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 32px;
+  z-index: 5;
+}
+
+.cg-add-worker-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  background-color: #f9f9fb;
+  border: 4px solid #4657ff;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.cg-add-worker-btn:hover {
+  transform: scale(1.06);
+  background-color: rgba(70, 87, 255, 0.08);
+}
+
+/* Статистика графа */
+.cg-graph-stats {
+  position: absolute;
+  left: 1rem;
+  bottom: 0.9rem;
+  z-index: 4;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(249, 249, 251, 0.88);
+  border: 1px solid rgba(2, 7, 58, 0.14);
+  font-size: 0.85rem;
+  color: rgba(2, 7, 58, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+/* Управление масштабом */
+.cg-graph-controls {
+  position: absolute;
+  left: 1rem;
+  bottom: 3.4rem;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(2, 7, 58, 0.18);
+  background: rgba(249, 249, 251, 0.92);
+  box-shadow: 0 2px 8px rgba(2, 7, 58, 0.08);
+}
+
+.cg-graph-controls button {
+  width: 34px;
+  height: 32px;
+  border: none;
+  border-bottom: 1px solid rgba(2, 7, 58, 0.1);
+  background: transparent;
+  color: #02073a;
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cg-graph-controls button:last-child {
+  border-bottom: none;
+}
+
+.cg-graph-controls button:hover {
+  background: rgba(70, 87, 255, 0.12);
+}
+
+/* Шкала грейдов (grade line) */
+.cg-grade-legend {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1rem;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(249, 249, 251, 0.88);
+  border: 1px solid rgba(2, 7, 58, 0.12);
+}
+
+.cg-grade-bar {
+  display: flex;
+  width: 170px;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.cg-grade-bar span {
+  flex: 1;
+}
+
+.cg-grade-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(2, 7, 58, 0.7);
+}
+
+/* Легенда типов связей */
+.cg-edge-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-top: 0.85rem;
+  padding: 0 0.5rem;
+  font-size: 0.9rem;
+  color: rgba(2, 7, 58, 0.72);
+}
+
+.cg-edge-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.cg-dot-edge {
+  display: inline-block;
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.cg-edge-project { background: #4657ff; }
+.cg-edge-department { background: #5aafc7; }
+.cg-edge-skill {
+  background: repeating-linear-gradient(90deg, rgba(2,7,58,0.45) 0 4px, transparent 4px 7px);
+}
+
+.cg-dot-node-leader {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #4657ff;
+  border: 3px solid #f9f9fb;
+  box-shadow: 0 0 0 2px #4657ff;
+}
+
+/* Рёбра и узлы внутри SVG */
+.cg-edge {
+  fill: none;
+  stroke-linecap: round;
+  transition: opacity 0.18s ease, stroke-width 0.18s ease;
+  cursor: pointer;
+}
+
+.cg-edge.dimmed {
+  opacity: 0.12;
+}
+
+.cg-edge.active {
+  opacity: 1 !important;
+  stroke-width: 3.6 !important;
+}
+
+.cg-node-group {
+  cursor: pointer;
+  transition: opacity 0.18s ease;
+}
+
+.cg-node-group.dimmed {
+  opacity: 0.22;
+}
+
+.cg-node-circle {
+  transition: transform 0.15s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.cg-node-group:hover .cg-node-circle {
+  transform: scale(1.18);
+}
+
+.cg-node-label {
+  font-family: "Tilda Sans VF", "Segoe UI", system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  fill: #02073a;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: rgba(249, 249, 251, 0.92);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+
+.cg-node-sublabel {
+  font-family: "Tilda Sans VF", "Segoe UI", system-ui, sans-serif;
+  font-size: 10px;
+  fill: rgba(2, 7, 58, 0.65);
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: rgba(249, 249, 251, 0.9);
+  stroke-width: 3px;
+}
+
+/* Тултип */
+.cg-graph-tooltip {
+  position: absolute;
+  z-index: 10;
+  min-width: 220px;
+  max-width: 300px;
+  padding: 0.75rem 0.95rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(70, 87, 255, 0.35);
+  box-shadow: 0 10px 30px rgba(2, 7, 58, 0.16);
+  color: #02073a;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.cg-tooltip-title {
+  font-weight: 700;
+  font-size: 0.98rem;
+  margin-bottom: 0.15rem;
+}
+
+.cg-tooltip-sub {
+  color: rgba(2, 7, 58, 0.68);
+  font-size: 0.82rem;
+  margin-bottom: 0.45rem;
+}
+
+.cg-tooltip-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.4rem;
+}
+
+.cg-tooltip-badge {
+  display: inline-block;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  border: 1px solid rgba(70, 87, 255, 0.35);
+  background: rgba(70, 87, 255, 0.06);
+}
+
+.cg-empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: rgba(2, 7, 58, 0.62);
+  font-size: 1rem;
+  text-align: center;
+  padding: 1.5rem;
+}
+
+@media (max-width: 760px) {
+  .cg-graph-search-wrap {
+    top: 3.6rem;
+    right: 0.75rem;
+  }
+  .cg-graph-search {
+    width: 170px;
+  }
+  .cg-grade-legend {
+    display: none;
+  }
+}

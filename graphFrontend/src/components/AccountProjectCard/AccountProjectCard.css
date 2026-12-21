@@ -1,49 +1,61 @@
-/*.account-project-card {*/
-/*    background-color: transparent;*/
-/*    display: flex;*/
-/*    flex-direction: column;*/
-/*    gap: 1.25rem;*/
-/*    border: 1px solid var(--black-color-15);*/
-/*    border-radius: 16px;*/
-/*    padding: 0.5rem;*/
-/*}*/
-/*.account-project-card-container {*/
-/*    display: flex;*/
-/*    flex-direction: row;*/
-/*    align-items: center;*/
-/*    justify-content: space-between;*/
-/*    gap: 1.25rem;*/
-/*}*/
-/*.account-project-card-container .left-section {*/
-/*    display: flex;*/
-/*    flex-direction: column;*/
-/*    align-items: start;*/
-/*    gap: 0.25rem;*/
-/*}*/
-/*.project-name {*/
-/*    font-size: 1.25rem;*/
-/*    font-weight: 500;*/
-/*    color: var(--black-color-100);*/
-/*}*/
-/*.project-head {*/
-/*    font-size: 1rem;*/
-/*    font-weight: 400;*/
-/*    color: var(--black-color-70)*/
-/*}*/
-/*.account-project-card-container .project-right-section {*/
-/*    display: flex;*/
-/*    flex-direction: row;*/
-/*    justify-content: space-between;*/
-/*    width: 50%;*/
-/*}*/
-/*.project-duration {*/
-/*    display: flex;*/
-/*    justify-content: left;*/
-/*    align-items: start;*/
-/*    color: var(--black-color-100);*/
-/*}*/
-/*.menu-section {*/
-/*    display: flex;*/
-/*    justify-content: center;*/
-/*    align-items: center;*/
-/*}*/
+.account-project-card {
+    background-color: transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    border: 1px solid var(--black-color-15);
+    border-radius: 16px;
+    padding: 0.5rem;
+}
+.account-project-card-container {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+}
+.account-project-card-container .left-section {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 0.25rem;
+}
+.project-name {
+    font-size: 1.25rem;
+    font-weight: 500;
+    color: var(--black-color-100);
+}
+.project-head {
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--black-color-70)
+}
+.account-project-card-container .project-right-section {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+}
+.team-quantity-container {
+    width: 17vw;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.grade-container {
+    width: 10vw;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.project-duration-container {
+    width: 15vw;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: var(--black-color-100);
+}
+.menu-section {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}

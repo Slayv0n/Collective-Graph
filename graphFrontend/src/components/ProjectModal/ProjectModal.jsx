@@ -120,7 +120,7 @@ function ProjectModal({ isOpen, onClose, project}) {
                             </div>                            
                         </div>  
                     </div>  
-                    <ReactFlow className='graph-container'
+                    <ReactFlow className='project-graph-container'
                         nodes={nodesState}
                         edges={edgesState}
                         onNodesChange={onNodesChange}
