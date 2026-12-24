@@ -70,6 +70,14 @@ class CoGraph_REST {
             ],
         ]);
 
+        register_rest_route(self::NAMESPACE, '/departments/(?P<id>\d+)', [
+            [
+                'methods'             => 'PUT',
+                'callback'            => [self::class, 'update_department'],
+                'permission_callback' => [self::class, 'can_write'],
+            ],
+        ]);
+
         // Сотрудники / пользователи
         register_rest_route(self::NAMESPACE, '/users', [
             [
@@ -93,6 +101,19 @@ class CoGraph_REST {
             [
                 'methods'             => 'PUT',
                 'callback'            => [self::class, 'update_user'],
+                'permission_callback' => [self::class, 'can_write'],
+            ],
+        ]);
+
+        register_rest_route(self::NAMESPACE, '/users/(?P<id>\d+)/skills/(?P<skill_id>\d+)', [
+            [
+                'methods'             => 'PUT',
+                'callback'            => [self::class, 'assign_user_skill'],
+                'permission_callback' => [self::class, 'can_write'],
+            ],
+            [
+                'methods'             => 'DELETE',
+                'callback'            => [self::class, 'remove_user_skill'],
                 'permission_callback' => [self::class, 'can_write'],
             ],
         ]);
@@ -127,6 +148,18 @@ class CoGraph_REST {
         register_rest_route(self::NAMESPACE, '/projects/(?P<id>\d+)/confirm', [
             'methods'             => 'POST',
             'callback'            => [self::class, 'confirm_project'],
+            'permission_callback' => [self::class, 'can_write'],
+        ]);
+
+        register_rest_route(self::NAMESPACE, '/projects/(?P<id>\d+)/status', [
+            'methods'             => 'PATCH',
+            'callback'            => [self::class, 'update_project_status'],
+            'permission_callback' => [self::class, 'can_write'],
+        ]);
+
+        register_rest_route(self::NAMESPACE, '/projects/(?P<id>\d+)/dates', [
+            'methods'             => 'PATCH',
+            'callback'            => [self::class, 'update_project_dates'],
             'permission_callback' => [self::class, 'can_write'],
         ]);
 
@@ -237,6 +270,25 @@ class CoGraph_REST {
             $dept = CoGraph_DB::create_department($name, $head_id, $employer_ids);
             do_action('cograph_department_created', $dept);
             return new WP_REST_Response($dept, 201);
+        } catch (Throwable $e) {
+            return self::handle_error($e, 400);
+        }
+    }
+
+    public static function update_department(WP_REST_Request $request): WP_REST_Response {
+        try {
+            $body = (array) $request->get_json_params();
+            $name = sanitize_text_field($body['name'] ?? '');
+            $head_id = (int) ($body['headId'] ?? 0);
+            $employer_ids = is_array($body['employersIds'] ?? null)
+                ? array_map('intval', $body['employersIds'])
+                : [];
+            if ($name === '' || $head_id <= 0) {
+                return new WP_REST_Response(['message' => 'Укажите название отдела и руководителя'], 400);
+            }
+            $dept = CoGraph_DB::update_department((int) $request['id'], $name, $head_id, $employer_ids);
+            do_action('cograph_department_updated', $dept);
+            return new WP_REST_Response($dept, 200);
         } catch (Throwable $e) {
             return self::handle_error($e, 400);
         }
@@ -375,6 +427,36 @@ class CoGraph_REST {
         }
     }
 
+    public static function assign_user_skill(WP_REST_Request $request): WP_REST_Response {
+        try {
+            $body = (array) $request->get_json_params();
+            $level = (int) ($body['level'] ?? 0);
+            if ($level < 1 || $level > 5) {
+                return new WP_REST_Response(['message' => 'Уровень владения должен быть от 1 до 5'], 400);
+            }
+            $skill = CoGraph_DB::assign_user_skill(
+                (int) $request['id'],
+                (int) $request['skill_id'],
+                $level
+            );
+            return new WP_REST_Response($skill, 200);
+        } catch (Throwable $e) {
+            return self::handle_error($e, 400);
+        }
+    }
+
+    public static function remove_user_skill(WP_REST_Request $request): WP_REST_Response {
+        try {
+            $removed = CoGraph_DB::remove_user_skill((int) $request['id'], (int) $request['skill_id']);
+            if (!$removed) {
+                return new WP_REST_Response(['message' => 'Навык не назначен сотруднику'], 404);
+            }
+            return new WP_REST_Response(['deleted' => true], 200);
+        } catch (Throwable $e) {
+            return self::handle_error($e, 400);
+        }
+    }
+
     public static function get_projects(WP_REST_Request $request): WP_REST_Response {
         try {
             $q = mb_strtolower(trim(sanitize_text_field((string) $request->get_param('q'))));
@@ -442,6 +524,13 @@ class CoGraph_REST {
             if ($name === '') {
                 return new WP_REST_Response(['message' => 'Укажите название проекта'], 400);
             }
+            $min_size = array_key_exists('teamSizeMin', $body) ? (int) $body['teamSizeMin'] : 3;
+            $max_size = array_key_exists('teamSizeMax', $body) ? (int) $body['teamSizeMax'] : 5;
+            if ($min_size < 0 || $min_size > 99 || $max_size < 0 || $max_size > 99 || $max_size < $min_size) {
+                return new WP_REST_Response([
+                    'message' => 'Размер команды должен быть от 0 до 99, максимум не меньше минимума',
+                ], 400);
+            }
             $rec = CoGraph_Graph_Service::recommend_team($body);
             $project = CoGraph_DB::create_project($body, $rec['members'], $rec['teamGrade']);
             do_action('cograph_project_created', $project, $rec);
@@ -460,6 +549,44 @@ class CoGraph_REST {
             if (!$row) {
                 return new WP_REST_Response(['message' => 'Проект не найден'], 404);
             }
+            return new WP_REST_Response($row, 200);
+        } catch (Throwable $e) {
+            return self::handle_error($e, 400);
+        }
+    }
+
+    public static function update_project_status(WP_REST_Request $request): WP_REST_Response {
+        try {
+            $body = (array) $request->get_json_params();
+            $status = strtoupper(sanitize_text_field($body['status'] ?? ''));
+            if (!in_array($status, ['NOT_ACTIVE', 'PLANNED', 'ACTIVE', 'COMPLETED', 'CANCELLED'], true)) {
+                return new WP_REST_Response(['message' => 'Недопустимый статус проекта'], 400);
+            }
+            $row = CoGraph_DB::update_project_status((int) $request['id'], $status);
+            if (!$row) {
+                return new WP_REST_Response(['message' => 'Проект не найден'], 404);
+            }
+            do_action('cograph_project_status_updated', $row);
+            return new WP_REST_Response($row, 200);
+        } catch (Throwable $e) {
+            return self::handle_error($e, 400);
+        }
+    }
+
+    public static function update_project_dates(WP_REST_Request $request): WP_REST_Response {
+        try {
+            $body = (array) $request->get_json_params();
+            $start = isset($body['startDate']) && trim((string) $body['startDate']) !== ''
+                ? sanitize_text_field((string) $body['startDate'])
+                : null;
+            $end = isset($body['endDate']) && trim((string) $body['endDate']) !== ''
+                ? sanitize_text_field((string) $body['endDate'])
+                : null;
+            $row = CoGraph_DB::update_project_dates((int) $request['id'], $start, $end);
+            if (!$row) {
+                return new WP_REST_Response(['message' => 'Проект не найден'], 404);
+            }
+            do_action('cograph_project_dates_updated', $row);
             return new WP_REST_Response($row, 200);
         } catch (Throwable $e) {
             return self::handle_error($e, 400);

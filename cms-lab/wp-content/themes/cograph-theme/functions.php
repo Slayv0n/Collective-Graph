@@ -3,7 +3,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('COGRAPH_THEME_VERSION', '1.0.1');
+define('COGRAPH_THEME_VERSION', '1.3.0');
 define('COGRAPH_THEME_URL', get_template_directory_uri());
 
 add_action('after_setup_theme', function () {
@@ -19,7 +19,6 @@ add_action('wp_enqueue_scripts', function () {
         COGRAPH_THEME_VERSION
     );
 
-    // Подключаем стили/скрипты графа из плагина cograph-graph (для модалки проекта и страниц)
     if (wp_style_is('cograph-graph-css', 'registered')) {
         wp_enqueue_style('cograph-graph-css');
     }
@@ -54,14 +53,18 @@ function cograph_is_nav_active(string $slug): bool {
     return is_page($slug);
 }
 
-function cograph_status_label(string $status): string {
-    $map = [
-        'ACTIVE'     => 'В работе',
+function cograph_status_options(): array {
+    return [
         'PLANNED'    => 'Запланировано',
+        'ACTIVE'     => 'В работе',
         'COMPLETED'  => 'Завершено',
         'CANCELLED'  => 'Отменено',
         'NOT_ACTIVE' => 'Неактивен',
     ];
+}
+
+function cograph_status_label(string $status): string {
+    $map = cograph_status_options();
     return $map[$status] ?? $status;
 }
 

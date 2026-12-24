@@ -1,7 +1,4 @@
 <?php
-/*
-Template Name: История проектов
-*/
 get_header();
 
 $projects = [];
@@ -75,7 +72,22 @@ if (class_exists('CoGraph_DB')) {
                     <div class="project-card-top">
                         <span class="project-card-title"><?php echo esc_html($p['name']); ?></span>
                         <div class="project-card-right">
-                            <span class="status-pill status-<?php echo esc_attr(strtolower($p['status'])); ?>"><?php echo esc_html(cograph_status_label($p['status'])); ?></span>
+                            <div class="project-status-picker" data-project-status-picker data-status-project-id="<?php echo esc_attr((string) $p['id']); ?>" data-status="<?php echo esc_attr($p['status']); ?>">
+                                <button type="button" class="status-pill project-status-trigger status-<?php echo esc_attr(strtolower($p['status'])); ?>" data-project-status-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Статус проекта: <?php echo esc_attr(cograph_status_label($p['status'])); ?>. Изменить статус" title="Изменить статус">
+                                    <?php echo esc_html(cograph_status_label($p['status'])); ?>
+                                    <span class="project-status-caret" aria-hidden="true">▾</span>
+                                </button>
+                                <div class="project-status-menu" role="listbox" aria-label="Выберите статус проекта" data-project-status-menu hidden>
+                                    <?php foreach (cograph_status_options() as $status_code => $status_label): ?>
+                                        <button type="button" class="project-status-option<?php echo $status_code === $p['status'] ? ' is-current' : ''; ?>" role="option" aria-selected="<?php echo $status_code === $p['status'] ? 'true' : 'false'; ?>" data-project-status-option data-project-status="<?php echo esc_attr($status_code); ?>">
+                                            <span><?php echo esc_html($status_label); ?></span>
+                                            <?php if ($status_code === $p['status']): ?>
+                                                <span aria-hidden="true">✓</span>
+                                            <?php endif; ?>
+                                        </button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
                             <img class="icon-menu" src="<?php echo esc_url(COGRAPH_THEME_URL . '/assets/icons/menu.svg'); ?>" alt="Открыть" width="22" height="22">
                         </div>
                     </div>

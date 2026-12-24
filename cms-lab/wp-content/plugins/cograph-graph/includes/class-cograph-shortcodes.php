@@ -3,12 +3,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-/**
- * Шорткоды плагина cograph-graph:
- * - [cograph_network]       — полный корпоративный граф с фильтрами, поиском и легендой
- * - [cograph_project_graph] — граф команды конкретного проекта
- * - [cograph_user_graph]    — граф связей сотрудника с фильтром по навыку
- */
 class CoGraph_Shortcodes {
     public static function init(): void {
         add_shortcode('cograph_network', [self::class, 'render_network']);

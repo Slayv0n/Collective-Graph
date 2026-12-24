@@ -1,7 +1,4 @@
 <?php
-/*
-Template Name: Профиль сотрудника
-*/
 get_header();
 
 $employee = null;
@@ -98,7 +95,18 @@ if (class_exists('CoGraph_DB')) {
             </div>
 
             <div class="skills-panel">
-                <h2 class="section-subtitle">Навыки</h2>
+                <div class="skills-header">
+                    <h2 class="section-subtitle">Навыки</h2>
+                    <button
+                        type="button"
+                        class="btn-outline-pill"
+                        data-cg-open-modal="add-skill"
+                        data-user-id="<?php echo esc_attr((string) $user_id); ?>"
+                    >
+                        <img src="<?php echo esc_url(COGRAPH_THEME_URL . '/assets/icons/plus.svg'); ?>" alt="" width="20" height="20">
+                        <span>Добавить навык</span>
+                    </button>
+                </div>
                 <div class="skills-list">
                     <?php if (empty($skills)): ?>
                         <span class="empty-inline">Навыки не указаны</span>

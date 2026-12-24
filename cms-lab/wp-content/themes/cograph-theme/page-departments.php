@@ -1,7 +1,4 @@
 <?php
-/*
-Template Name: Отделы и сотрудники
-*/
 get_header();
 
 $departments = [];
@@ -57,6 +54,15 @@ if (class_exists('CoGraph_Graph_Service')) {
                                 <span class="metric-label">Связность</span>
                                 <span class="metric-val grade-num grade-color-<?php echo esc_attr($d['gradeColor']); ?>"><?php echo esc_html((string) $d['grade']); ?></span>
                             </div>
+                            <button
+                                type="button"
+                                class="icon-btn dept-edit-btn"
+                                data-edit-dept="<?php echo esc_attr((string) $d['id']); ?>"
+                                title="Редактировать отдел"
+                                aria-label="Редактировать отдел <?php echo esc_attr($d['name']); ?>"
+                            >
+                                <img src="<?php echo esc_url(COGRAPH_THEME_URL . '/assets/icons/pen.svg'); ?>" alt="" width="22" height="22">
+                            </button>
                             <img class="dept-chevron" src="<?php echo esc_url(COGRAPH_THEME_URL . '/assets/icons/arr-down.svg'); ?>" alt="Развернуть" width="22" height="22">
                         </div>
                     </div>

@@ -263,6 +263,18 @@ class CoGraph_DB {
         $cid = self::get_company_id($company_id);
         $pdo->beginTransaction();
         try {
+            $head_stmt = $pdo->prepare(
+                'SELECT id, company_id, department_id, name FROM users WHERE id = :id'
+            );
+            $head_stmt->execute([':id' => $head_id]);
+            $head = $head_stmt->fetch();
+            if (!$head || (int) $head['company_id'] !== $cid) {
+                throw new InvalidArgumentException('Руководитель не найден в компании');
+            }
+            if (!empty($head['department_id'])) {
+                throw new InvalidArgumentException('Руководитель уже состоит в другом отделе');
+            }
+
             $stmt = $pdo->prepare(
                 'INSERT INTO departments (company_id, name, head_id)
                  VALUES (:cid, :name, :head_id)
@@ -288,6 +300,117 @@ class CoGraph_DB {
             $pdo->commit();
             self::log_audit($head_id, 'CREATE_DEPARTMENT', 'department', $dept_id, ['name' => $name, 'members' => count($all_ids)]);
             return $dept;
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public static function get_department_by_id(int $department_id): ?array {
+        $stmt = self::pdo()->prepare(
+            'SELECT d.id, d.company_id, d.name, d.head_id, u.name AS head_name
+             FROM departments d
+             LEFT JOIN users u ON u.id = d.head_id
+             WHERE d.id = :id'
+        );
+        $stmt->execute([':id' => $department_id]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    /**
+     * Редактирование отдела: название, руководитель и состав сотрудников.
+     * Руководителем можно назначить только сотрудника этого отдела или сотрудника без отдела.
+     */
+    public static function update_department(int $department_id, string $name, int $head_id, array $employer_ids): array {
+        $pdo = self::pdo();
+        $pdo->beginTransaction();
+        try {
+            $dept_stmt = $pdo->prepare(
+                'SELECT id, company_id, name, head_id FROM departments WHERE id = :id'
+            );
+            $dept_stmt->execute([':id' => $department_id]);
+            $department = $dept_stmt->fetch();
+            if (!$department) {
+                throw new InvalidArgumentException('Отдел не найден');
+            }
+            $cid = (int) $department['company_id'];
+
+            $dup_stmt = $pdo->prepare(
+                'SELECT id FROM departments
+                 WHERE company_id = :cid AND LOWER(name) = LOWER(:name) AND id <> :id LIMIT 1'
+            );
+            $dup_stmt->execute([':cid' => $cid, ':name' => $name, ':id' => $department_id]);
+            if ($dup_stmt->fetch()) {
+                throw new InvalidArgumentException('Отдел с таким названием уже существует');
+            }
+
+            $head_stmt = $pdo->prepare(
+                'SELECT id, company_id, department_id, name FROM users WHERE id = :id'
+            );
+            $head_stmt->execute([':id' => $head_id]);
+            $head = $head_stmt->fetch();
+            if (!$head || (int) $head['company_id'] !== $cid) {
+                throw new InvalidArgumentException('Руководитель не найден в компании');
+            }
+            if (!empty($head['department_id']) && (int) $head['department_id'] !== $department_id) {
+                throw new InvalidArgumentException('Руководитель уже состоит в другом отделе');
+            }
+
+            // Если сотрудник ранее был руководителем другого отдела — снимаем старую должность.
+            $clear_head = $pdo->prepare(
+                'UPDATE departments SET head_id = NULL WHERE head_id = :uid AND id <> :id'
+            );
+            $clear_head->execute([':uid' => $head_id, ':id' => $department_id]);
+
+            $upd_dept = $pdo->prepare(
+                'UPDATE departments SET name = :name, head_id = :head_id WHERE id = :id
+                 RETURNING id, company_id, name, head_id'
+            );
+            $upd_dept->execute([
+                ':name'    => $name,
+                ':head_id' => $head_id,
+                ':id'      => $department_id,
+            ]);
+
+            $desired_ids = array_values(array_unique(array_filter(array_merge(
+                [$head_id],
+                array_map('intval', $employer_ids)
+            ))));
+            if (!empty($desired_ids)) {
+                $placeholders = implode(',', array_fill(0, count($desired_ids), '?'));
+                $check = $pdo->prepare(
+                    "SELECT id FROM users WHERE company_id = ? AND id IN ($placeholders)"
+                );
+                $check->execute(array_merge([$cid], $desired_ids));
+                $found_ids = array_map('intval', array_column($check->fetchAll(), 'id'));
+                $missing = array_values(array_diff($desired_ids, $found_ids));
+                if (!empty($missing)) {
+                    throw new InvalidArgumentException('Сотрудники не найдены: ' . implode(', ', $missing));
+                }
+            }
+
+            $current_stmt = $pdo->prepare('SELECT id FROM users WHERE department_id = :did');
+            $current_stmt->execute([':did' => $department_id]);
+            $current_ids = array_map('intval', array_column($current_stmt->fetchAll(), 'id'));
+            foreach (array_diff($current_ids, $desired_ids) as $remove_id) {
+                $pdo->prepare('UPDATE users SET department_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = :id')
+                    ->execute([':id' => $remove_id]);
+            }
+            $assign = $pdo->prepare(
+                'UPDATE users SET department_id = :did, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = :id AND company_id = :cid'
+            );
+            foreach ($desired_ids as $uid) {
+                $assign->execute([':did' => $department_id, ':id' => $uid, ':cid' => $cid]);
+            }
+
+            $pdo->commit();
+            self::log_audit($head_id, 'UPDATE_DEPARTMENT', 'department', $department_id, [
+                'name'    => $name,
+                'members' => count($desired_ids),
+            ]);
+            return self::get_department_by_id($department_id);
         } catch (Throwable $e) {
             $pdo->rollBack();
             throw $e;
@@ -379,6 +502,92 @@ class CoGraph_DB {
         return $row ?: null;
     }
 
+    public static function update_project_status(int $project_id, string $status): ?array {
+        $allowed = ['NOT_ACTIVE', 'PLANNED', 'ACTIVE', 'COMPLETED', 'CANCELLED'];
+        if (!in_array($status, $allowed, true)) {
+            throw new InvalidArgumentException('Недопустимый статус проекта');
+        }
+        $current = self::get_project_by_id($project_id);
+        if (!$current) {
+            return null;
+        }
+        $stmt = self::pdo()->prepare(
+            "UPDATE projects
+             SET status = :status,
+                 start_date = CASE WHEN CAST(:status_check AS text) = 'ACTIVE' AND start_date IS NULL THEN CURRENT_DATE ELSE start_date END,
+                 end_date = CASE WHEN CAST(:status_end_check AS text) IN ('COMPLETED', 'CANCELLED') AND end_date IS NULL THEN CURRENT_DATE ELSE end_date END,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id
+             RETURNING id, company_id, lead_id, name, status, team_size, team_grade, start_date, end_date"
+        );
+        $stmt->execute([
+            ':status' => $status,
+            ':status_check' => $status,
+            ':status_end_check' => $status,
+            ':id' => $project_id,
+        ]);
+        $row = $stmt->fetch();
+        if ($row) {
+            self::log_audit(
+                $row['lead_id'] ? (int) $row['lead_id'] : null,
+                'UPDATE_PROJECT_STATUS',
+                'project',
+                $project_id,
+                ['from' => $current['status'], 'to' => $status]
+            );
+        }
+        return $row ?: null;
+    }
+
+    public static function update_project_dates(int $project_id, ?string $start_date, ?string $end_date): ?array {
+        $normalize = static function (?string $date): ?string {
+            if ($date === null || trim($date) === '') {
+                return null;
+            }
+            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+            if (!$parsed || $parsed->format('Y-m-d') !== $date) {
+                throw new InvalidArgumentException('Неверный формат даты');
+            }
+            return $date;
+        };
+        $start = $normalize($start_date);
+        $end = $normalize($end_date);
+        if ($start !== null && $end !== null && $end < $start) {
+            throw new InvalidArgumentException('Дата окончания не может быть раньше даты начала');
+        }
+        $current = self::get_project_by_id($project_id);
+        if (!$current) {
+            return null;
+        }
+
+        $stmt = self::pdo()->prepare(
+            'UPDATE projects
+             SET start_date = :start_date,
+                 end_date = :end_date,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id
+             RETURNING id, company_id, lead_id, name, status, team_size, team_grade, start_date, end_date'
+        );
+        $stmt->bindValue(':start_date', $start, $start === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $stmt->bindValue(':end_date', $end, $end === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $stmt->bindValue(':id', $project_id, PDO::PARAM_INT);
+        $stmt->execute();
+        $row = $stmt->fetch();
+        if ($row) {
+            self::log_audit(
+                $row['lead_id'] ? (int) $row['lead_id'] : null,
+                'UPDATE_PROJECT_DATES',
+                'project',
+                $project_id,
+                [
+                    'from' => ['start' => $current['start_date'] ?? null, 'end' => $current['end_date'] ?? null],
+                    'to'   => ['start' => $row['start_date'], 'end' => $row['end_date']],
+                ]
+            );
+        }
+        return $row ?: null;
+    }
+
     public static function delete_project(int $project_id): bool {
         $stmt = self::pdo()->prepare('DELETE FROM projects WHERE id = :id');
         $stmt->execute([':id' => $project_id]);
@@ -391,11 +600,71 @@ class CoGraph_DB {
 
     public static function create_skill(string $name, ?int $company_id = null): array {
         $cid = self::get_company_id($company_id);
+        $dup = self::pdo()->prepare(
+            'SELECT id FROM skills WHERE company_id = :cid AND LOWER(name) = LOWER(:name) LIMIT 1'
+        );
+        $dup->execute([':cid' => $cid, ':name' => $name]);
+        if ($dup->fetch()) {
+            throw new InvalidArgumentException('Навык с таким названием уже существует');
+        }
         $stmt = self::pdo()->prepare(
             'INSERT INTO skills (company_id, name) VALUES (:cid, :name)
              RETURNING id, company_id, name'
         );
         $stmt->execute([':cid' => $cid, ':name' => $name]);
         return $stmt->fetch();
+    }
+
+    /**
+     * Назначает навык сотруднику или обновляет уровень владения (1–5).
+     */
+    public static function assign_user_skill(int $user_id, int $skill_id, int $level): array {
+        if ($level < 1 || $level > 5) {
+            throw new InvalidArgumentException('Уровень владения должен быть от 1 до 5');
+        }
+        $user = self::get_user_by_id($user_id);
+        if (!$user) {
+            throw new InvalidArgumentException('Сотрудник не найден');
+        }
+        $skill_stmt = self::pdo()->prepare('SELECT id, company_id, name FROM skills WHERE id = :id');
+        $skill_stmt->execute([':id' => $skill_id]);
+        $skill = $skill_stmt->fetch();
+        if (!$skill) {
+            throw new InvalidArgumentException('Навык не найден');
+        }
+        if ($skill['company_id'] !== null && (int) $skill['company_id'] !== (int) $user['company_id']) {
+            throw new InvalidArgumentException('Навык принадлежит другой компании');
+        }
+
+        $stmt = self::pdo()->prepare(
+            'INSERT INTO user_skills (user_id, skill_id, level, assigned_at)
+             VALUES (:uid, :sid, :level, CURRENT_TIMESTAMP)
+             ON CONFLICT (user_id, skill_id)
+             DO UPDATE SET level = EXCLUDED.level, assigned_at = CURRENT_TIMESTAMP
+             RETURNING user_id, skill_id, level'
+        );
+        $stmt->execute([':uid' => $user_id, ':sid' => $skill_id, ':level' => $level]);
+        $row = $stmt->fetch();
+        self::log_audit(null, 'ASSIGN_SKILL', 'user', $user_id, [
+            'skill_id' => $skill_id,
+            'level'    => $level,
+        ]);
+        return [
+            'id'    => (int) $row['skill_id'],
+            'name'  => $skill['name'],
+            'grade' => (int) $row['level'],
+        ];
+    }
+
+    public static function remove_user_skill(int $user_id, int $skill_id): bool {
+        $stmt = self::pdo()->prepare(
+            'DELETE FROM user_skills WHERE user_id = :uid AND skill_id = :sid'
+        );
+        $stmt->execute([':uid' => $user_id, ':sid' => $skill_id]);
+        if ($stmt->rowCount() > 0) {
+            self::log_audit(null, 'REMOVE_SKILL', 'user', $user_id, ['skill_id' => $skill_id]);
+            return true;
+        }
+        return false;
     }
 }

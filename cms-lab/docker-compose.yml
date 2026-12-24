@@ -1,7 +1,6 @@
 name: cograph-cms-lab
 
 services:
-  # Исходная реляционная БД PostgreSQL проекта Collective-Graph
   postgres:
     image: postgres:16-alpine
     container_name: cograph-postgres
@@ -24,7 +23,6 @@ services:
     networks:
       - cograph-cms-net
 
-  # Внутренняя БД ядра WordPress (страницы, настройки, опции)
   wp-db:
     image: mariadb:11.4
     container_name: cograph-wp-db
@@ -44,7 +42,6 @@ services:
     networks:
       - cograph-cms-net
 
-  # Самостоятельный WordPress (PHP 8.3 + pdo_pgsql) — работает напрямую с PostgreSQL без Spring Boot
   wordpress:
     build:
       context: .
@@ -82,7 +79,6 @@ services:
     networks:
       - cograph-cms-net
 
-  # Автоматическая инициализация WordPress, плагина cograph-graph, темы и страниц
   wp-init:
     image: wordpress:cli
     container_name: cograph-wp-init

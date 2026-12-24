@@ -614,8 +614,12 @@ class CoGraph_Graph_Service {
         $snap = self::load_snapshot($company_id);
 
         $lead_id = (int) ($params['leadId'] ?? 0);
-        $min_size = max(2, (int) ($params['teamSizeMin'] ?? 3));
-        $max_size = max($min_size, (int) ($params['teamSizeMax'] ?? 5));
+        $min_size = array_key_exists('teamSizeMin', $params)
+            ? max(0, min(99, (int) $params['teamSizeMin']))
+            : 3;
+        $max_size = array_key_exists('teamSizeMax', $params)
+            ? max(1, $min_size, min(99, (int) $params['teamSizeMax']))
+            : max($min_size, 5);
         $target_size = (int) ceil(($min_size + $max_size) / 2);
         $new_pct = max(0, min(100, (int) ($params['newConnectionsPct'] ?? 35)));
 

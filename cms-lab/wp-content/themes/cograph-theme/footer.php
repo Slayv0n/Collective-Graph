@@ -1,6 +1,5 @@
 </main>
 
-<!-- Модальное окно: Новый проект с алгоритмом подбора команды -->
 <div class="modal-overlay" id="modal-create-project" hidden>
     <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="title-create-project">
         <div class="modal-header">
@@ -17,28 +16,29 @@
                         <span>Название проекта</span>
                         <input type="text" name="name" class="field-input" placeholder="Например, Платформа аналитики" required>
                     </label>
-                    <label class="form-field">
+                    <div class="form-field">
                         <span>Руководитель</span>
-                        <select name="leadId" class="field-input" id="cp-lead-select" required></select>
-                    </label>
+                        <div id="cp-lead-select" class="cg-combo"></div>
+                    </div>
                     <div class="form-field">
                         <span>Размер команды</span>
-                        <div class="inline-2">
-                            <input type="number" name="teamSizeMin" class="field-input" value="3" min="2" max="15" placeholder="От">
-                            <input type="number" name="teamSizeMax" class="field-input" value="5" min="2" max="15" placeholder="До">
+                        <div class="team-size-grid">
+                            <input type="number" name="teamSizeMin" class="field-input team-size-input team-size-field" value="3" min="0" max="99" placeholder="От" aria-label="Минимальный размер команды">
+                            <input type="number" name="teamSizeMax" class="field-input team-size-input team-size-field" value="5" min="0" max="99" placeholder="До" aria-label="Максимальный размер команды">
                         </div>
+                        <span class="field-hint">Допустимый диапазон: от 0 до 99</span>
                     </div>
-                    <label class="form-field">
+                    <div class="form-field">
                         <span>Необходимые навыки</span>
-                        <select name="requiredSkills" class="field-input field-multi" id="cp-skills-select" multiple size="4"></select>
-                    </label>
+                        <div id="cp-skills-select" class="cg-combo"></div>
+                    </div>
                 </div>
 
                 <div class="form-col">
-                    <label class="form-field">
+                    <div class="form-field">
                         <span>Обязательные сотрудники</span>
-                        <select name="mandatoryIds" class="field-input field-multi" id="cp-mandatory-select" multiple size="4"></select>
-                    </label>
+                        <div id="cp-mandatory-select" class="cg-combo"></div>
+                    </div>
                     <label class="form-field">
                         <span>Целевой процент новых связей: <strong id="cp-new-pct-val">35%</strong></span>
                         <input type="range" name="newConnectionsPct" id="cp-new-pct" min="0" max="100" value="35" class="range-input">
@@ -75,7 +75,7 @@
             <div class="project-modal-info">
                 <div class="pm-block">
                     <span class="info-title">Статус</span>
-                    <span class="status-pill" id="pd-status">—</span>
+                    <div class="project-status-picker" id="pd-status-picker" data-project-status-picker data-status-project-id=""></div>
                 </div>
                 <div class="pm-block">
                     <span class="info-title">Руководитель</span>
@@ -90,8 +90,26 @@
                     <div class="pm-members" id="pd-members">—</div>
                 </div>
                 <div class="pm-block">
-                    <span class="info-title">Сроки</span>
+                    <div class="pm-dates-head">
+                        <span class="info-title">Сроки</span>
+                        <button type="button" class="pm-dates-edit-btn" id="pd-dates-edit-btn">Изменить даты</button>
+                    </div>
                     <span class="pm-val" id="pd-dates">—</span>
+                    <div class="pm-dates-editor" id="pd-dates-editor" hidden>
+                        <label class="project-date-field">
+                            <span>Начало</span>
+                            <input type="date" class="field-input" id="pd-start-date">
+                        </label>
+                        <label class="project-date-field">
+                            <span>Окончание</span>
+                            <input type="date" class="field-input" id="pd-end-date">
+                        </label>
+                        <div class="pm-dates-actions">
+                            <button type="button" class="btn-primary" id="pd-dates-save-btn">Сохранить</button>
+                            <button type="button" class="btn-secondary" id="pd-dates-cancel-btn">Отмена</button>
+                        </div>
+                        <div class="form-error" id="pd-dates-error" hidden></div>
+                    </div>
                 </div>
                 <div class="pm-actions">
                     <button type="button" class="btn-primary" id="pd-confirm-btn" hidden>Подтвердить проект</button>
@@ -117,7 +135,6 @@
     </div>
 </div>
 
-<!-- Модальное окно: Новый отдел -->
 <div class="modal-overlay" id="modal-create-department" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="title-create-dept">
         <div class="modal-header">
@@ -132,24 +149,24 @@
                 <span>Название отдела</span>
                 <input type="text" name="name" class="field-input" placeholder="Например, Мобильная разработка" required>
             </label>
-            <label class="form-field">
+            <div class="form-field">
                 <span>Руководитель</span>
-                <select name="headId" id="cd-head-select" class="field-input" required></select>
-            </label>
-            <label class="form-field">
-                <span>Сотрудники (удерживайте Ctrl/⌘ для выбора нескольких)</span>
-                <select name="employersIds" id="cd-members-select" class="field-input field-multi" multiple size="5"></select>
-            </label>
+                <div id="cd-head-select" class="cg-combo"></div>
+                <span class="field-hint" id="cd-head-hint">Руководителем можно назначить только сотрудника без отдела.</span>
+            </div>
+            <div class="form-field">
+                <span>Сотрудники отдела</span>
+                <div id="cd-members-select" class="cg-combo"></div>
+            </div>
             <div class="form-error" id="cd-error" hidden></div>
             <div class="modal-actions">
                 <button type="button" class="btn-secondary" data-cg-close-modal>Отмена</button>
-                <button type="submit" class="btn-primary">Создать отдел</button>
+                <button type="submit" class="btn-primary" id="cd-submit-btn">Создать отдел</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Модальное окно: Новый сотрудник -->
 <div class="modal-overlay" id="modal-create-employee" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="title-create-emp">
         <div class="modal-header">
@@ -172,12 +189,10 @@
                 <span>Должность</span>
                 <input type="text" name="position" class="field-input" placeholder="Разработчик" required>
             </label>
-            <label class="form-field">
+            <div class="form-field">
                 <span>Отдел</span>
-                <select name="departmentId" id="ce-dept-select" class="field-input">
-                    <option value="">Без отдела</option>
-                </select>
-            </label>
+                <div id="ce-dept-select" class="cg-combo"></div>
+            </div>
             <div class="form-error" id="ce-error" hidden></div>
             <div class="modal-actions">
                 <button type="button" class="btn-secondary" data-cg-close-modal>Отмена</button>
@@ -187,7 +202,34 @@
     </div>
 </div>
 
-<!-- Модальное окно: Вход / Регистрация -->
+<div class="modal-overlay" id="modal-add-skill" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="title-add-skill">
+        <div class="modal-header">
+            <h2 id="title-add-skill" class="modal-title">Добавить навык</h2>
+            <button type="button" class="modal-close" data-cg-close-modal aria-label="Закрыть">
+                <img src="<?php echo esc_url(COGRAPH_THEME_URL . '/assets/icons/x.svg'); ?>" alt="Закрыть" width="28" height="28">
+            </button>
+        </div>
+        <form id="form-add-skill" class="modal-form">
+            <div class="form-field">
+                <span>Навык</span>
+                <div id="as-skill-select" class="cg-combo"></div>
+                <span class="field-hint">Если навыка нет в справочнике, введите название и выберите «Создать навык».</span>
+            </div>
+            <label class="form-field">
+                <span>Уровень владения: <strong id="as-level-val">3 — Средний</strong></span>
+                <input type="range" name="level" id="as-level" min="1" max="5" step="1" value="3" class="range-input">
+                <span class="range-labels"><span>1 — начальный</span><span>5 — экспертный</span></span>
+            </label>
+            <div class="form-error" id="as-error" hidden></div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary" data-cg-close-modal>Отмена</button>
+                <button type="submit" class="btn-primary">Назначить навык</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="modal-overlay" id="modal-auth" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="title-auth">
         <div class="modal-header">

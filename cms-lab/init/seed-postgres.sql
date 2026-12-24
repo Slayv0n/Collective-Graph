@@ -9,7 +9,7 @@ DECLARE
     v_dep_design INTEGER;
     v_dep_analytics INTEGER;
     v_dep_devops INTEGER;
-    v_pw VARCHAR(512) := '$2y$10$wH8mU8b6r1a3V3wN0X/6nO2yY3nW1K6eV7rN2pM0xZ4cL5bK8qR9a'; -- demo hash placeholder
+    v_pw VARCHAR(512) := '$2a$10$vU46iluEIPAzlYXHn8PteOYVb8hnnAof1gLAWNVDgybZuz5udEhxW'; -- пароль demo12345
 
     v_u1 INTEGER; v_u2 INTEGER; v_u3 INTEGER; v_u4 INTEGER;
     v_u5 INTEGER; v_u6 INTEGER; v_u7 INTEGER; v_u8 INTEGER;

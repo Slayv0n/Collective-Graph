@@ -7,6 +7,16 @@
 </head>
 <body <?php body_class(); ?>>
 <?php wp_body_open(); ?>
+<script>
+    (function () {
+        try {
+            var saved = JSON.parse(localStorage.getItem('cograph_user') || 'null');
+            document.body.classList.toggle('cg-guest', !(saved && saved.id));
+        } catch (e) {
+            document.body.classList.add('cg-guest');
+        }
+    })();
+</script>
 
 <header class="site-header">
     <div class="header-left">
@@ -33,3 +43,19 @@
     </div>
 </header>
 <main class="site-main">
+    <div class="cg-auth-gate" id="cg-auth-gate">
+        <div class="empty-card cg-auth-gate-card">
+            <div class="cg-auth-gate-icon">
+                <img src="<?php echo esc_url(COGRAPH_THEME_URL . '/assets/icons/logo.svg'); ?>" alt="" width="42" height="42">
+            </div>
+            <h1 class="cg-auth-gate-title">Требуется вход</h1>
+            <p class="cg-auth-gate-text">
+                Войдите в аккаунт или зарегистрируйтесь, чтобы просматривать сотрудников,
+                проекты, отделы и граф связей вашей компании.
+            </p>
+            <div class="cg-auth-gate-actions">
+                <button type="button" class="btn-primary" data-cg-open-modal="auth" data-auth-mode="login">Войти</button>
+                <button type="button" class="btn-secondary" data-cg-open-modal="auth" data-auth-mode="register">Зарегистрироваться</button>
+            </div>
+        </div>
+    </div>
