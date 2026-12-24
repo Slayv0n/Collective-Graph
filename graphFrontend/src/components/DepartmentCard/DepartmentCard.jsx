@@ -1,161 +1,100 @@
-import { useEffect, useRef, useState } from "react";
+import { Link } from 'react-router-dom';
+import arrowDown from '../../assets/icons/arr-down.svg';
+import penIcon from '../../assets/icons/pen.svg';
 import { getGradeColor } from '../../utils/gradeColor';
-import "./DepartmentCard.css";
-import down from "../../assets/icons/arr-down.svg";
-import menu from "../../assets/icons/menu.svg";
 
-const PencilIcon = () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-    </svg>
-);
-const EyeOffIcon = () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-        <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-        <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-        <line x1="2" x2="22" y1="2" y2="22" />
-    </svg>
-);
-const TrashIcon = () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 6h18" />
-        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-        <line x1="10" x2="10" y1="11" y2="17" />
-        <line x1="14" x2="14" y1="11" y2="17" />
-    </svg>
-);
-
-function DepartmentCard({
-                            name,
-                            headName,
-                            employeeCount,
-                            grade,
-                            isSelected,
-                            employers,
-                            onCardClick,
-                            onEmployeeClick,
-                            onEdit,
-                            onHide,
-                            onDelete,
-                        }) {
-    const [menuOpen, setMenuOpen] = useState(false);
-    const menuRef = useRef(null);
-
-    useEffect(() => {
-        if (!menuOpen) return;
-
-        const handleClickOutside = (e) => {
-            if (menuRef.current && !menuRef.current.contains(e.target)) {
-                setMenuOpen(false);
-            }
-        };
-        const handleEsc = (e) => {
-            if (e.key === "Escape") setMenuOpen(false);
-        };
-
-        document.addEventListener("mousedown", handleClickOutside);
-        document.addEventListener("keydown", handleEsc);
-        return () => {
-            document.removeEventListener("mousedown", handleClickOutside);
-            document.removeEventListener("keydown", handleEsc);
-        };
-    }, [menuOpen]);
-
-    const handleAction = (e, action) => {
-        e.stopPropagation();
-        setMenuOpen(false);
-        action?.();
-    };
-
+function DepartmentCard({ department, isOpen, onToggle, onEdit }) {
+    const { name, headName, employeeCount, grade, employers } = department;
     return (
-        <div
-            className={`department-card ${isSelected ? "is-selected" : ""}`}
-            onClick={onCardClick}
+        <article
+            className={`overflow-hidden rounded-[20px] border bg-white transition-colors duration-150 ${
+                isOpen ? 'border-[color:var(--acsent-color-50)]' : 'border-[color:var(--black-color-15)]'
+            }`}
         >
-            <div className="card-container">
-                <div className="left-section">
-                    <span className="department-name">{name}</span>
-                    {!isSelected && <span className="department-head">{headName}</span>}
+            <div
+                className="flex cursor-pointer items-center justify-between gap-4 px-[1.35rem] py-[1.1rem] hover:bg-[var(--acsent-color-5)] focus:outline-none focus-visible:outline-2 focus-visible:outline-[color:var(--acsent-color-100)] focus-visible:[outline-offset:-2px] max-[720px]:flex-col max-[720px]:items-start"
+                role="button"
+                tabIndex={0}
+                aria-expanded={isOpen}
+                onClick={onToggle}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onToggle();
+                    }
+                }}
+            >
+                <div className="flex flex-col gap-1">
+                    <span className="text-[1.28rem] font-semibold">{name}</span>
+                    <span className="text-[0.95rem] [color:var(--black-color-70)]">
+                        Руководитель: {headName || 'Не назначен'}
+                    </span>
                 </div>
-
-                <div className="right-section">
-                    <div className="right-section-container">
-                        <span>Численность</span>
-                        <span className="employee-count">{employeeCount}</span>
+                <div className="flex items-center gap-[2.25rem] max-[720px]:gap-[1.25rem]">
+                    <div className="flex flex-col items-center gap-[0.2rem]">
+                        <span className="text-[0.82rem] [color:var(--black-color-50)]">Численность</span>
+                        <span className="text-[1.12rem]">{employeeCount}</span>
                     </div>
-                    <div className="right-section-container">
-                        <span>Связность</span>
-                        <span className={"department-grade grade-color-" + getGradeColor(grade)}>{grade}</span>
+                    <div className="flex flex-col items-center gap-[0.2rem]">
+                        <span className="text-[0.82rem] [color:var(--black-color-50)]">Связность</span>
+                        <span className={`text-[1.12rem] font-bold grade-color-${getGradeColor(grade)}`}>
+                            {grade}
+                        </span>
                     </div>
-
-                    <div className="menu-section">
-                        <img
-                            className="arr-down-image"
-                            src={down}
-                            alt={isSelected ? "Свернуть" : "Развернуть"}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onCardClick();
-                            }}
-                        />
-
-                        <div className="menu-wrapper" ref={menuRef}>
-                            <img
-                                className="menu-image"
-                                src={menu}
-                                alt="Меню"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    setMenuOpen((prev) => !prev);
-                                }}
-                            />
-
-                            {menuOpen && (
-                                <div className="menu-dropdown" onClick={(e) => e.stopPropagation()}>
-                                    <button type="button" className="menu-item" onClick={(e) => handleAction(e, onEdit)}>
-                                        <PencilIcon />
-                                        <span>Редактировать</span>
-                                    </button>
-                                    <button type="button" className="menu-item" onClick={(e) => handleAction(e, onHide)}>
-                                        <EyeOffIcon />
-                                        <span>Скрыть</span>
-                                    </button>
-                                    <button type="button" className="menu-item danger" onClick={(e) => handleAction(e, onDelete)}>
-                                        <TrashIcon />
-                                        <span>Удалить</span>
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </div>
+                    <button
+                        type="button"
+                        className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:bg-[var(--acsent-color-10)]"
+                        title="Редактировать отдел"
+                        aria-label={`Редактировать отдел ${department.name}`}
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            onEdit?.();
+                        }}
+                        onKeyDown={(event) => event.stopPropagation()}
+                    >
+                        <img src={penIcon} alt="" width="22" height="22" />
+                    </button>
+                    <img
+                        className={`transition-transform duration-200${isOpen ? ' rotate-180' : ''}`}
+                        src={arrowDown}
+                        alt="Развернуть"
+                        width="22"
+                        height="22"
+                    />
                 </div>
             </div>
 
-            {isSelected && employers?.length > 0 && (
-                <div className="employers-container">
-                    {employers.map((employee) => (
-                        <div
-                            className="employee-container"
-                            key={employee.id}
-                            onClick={(e) => onEmployeeClick(e, employee.id)}
-                            title="Перейти в профиль сотрудника"
-                        >
-                            <span className="employee-name">{employee.name}</span>
-                            <span className="employee-info">{employee.position}</span>
-                            <span className="employee-info">{employee.email}</span>
+            {isOpen && (
+                <div className="flex flex-col gap-[0.45rem] border-t border-[color:var(--black-color-15)] px-[1.35rem] pt-3 pb-[1.1rem]">
+                    {employers.length === 0 && (
+                        <div className="text-[0.92rem] [color:var(--black-color-50)]">
+                            В этом отделе пока нет сотрудников
                         </div>
+                    )}
+                    {employers.map((employee) => (
+                        <Link
+                            className="grid grid-cols-[1.4fr_1.2fr_1.2fr_0.4fr] items-center gap-3 rounded-xl px-3 py-[0.55rem] text-inherit no-underline transition-colors duration-150 hover:bg-[var(--acsent-color-10)] max-[1024px]:grid-cols-2"
+                            key={employee.id}
+                            to={`/account/${employee.id}`}
+                        >
+                            <span className="font-semibold">
+                                {employee.name}
+                                {employee.isHead && (
+                                    <em className="ml-[0.35rem] rounded-full bg-[var(--acsent-color-10)] px-[0.4rem] py-[0.1rem] text-[0.72rem] not-italic [color:var(--acsent-color-100)]">
+                                        Рук.
+                                    </em>
+                                )}
+                            </span>
+                            <span className="text-[0.9rem] [color:var(--black-color-70)]">{employee.position}</span>
+                            <span className="text-[0.9rem] [color:var(--black-color-70)]">{employee.email}</span>
+                            <span className={`text-right font-bold grade-color-${getGradeColor(employee.grade)}`}>
+                                {employee.grade}
+                            </span>
+                        </Link>
                     ))}
                 </div>
             )}
-
-            {isSelected && (!employers || employers.length === 0) && (
-                <div className="employers-container empty-state">
-                    <span className="empty-text">В этом отделе пока нет сотрудников</span>
-                </div>
-            )}
-        </div>
+        </article>
     );
 }
 

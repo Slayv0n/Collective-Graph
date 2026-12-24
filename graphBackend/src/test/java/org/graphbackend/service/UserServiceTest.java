@@ -9,6 +9,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.graphbackend.dto.request.UserCreateRequest;
+import org.graphbackend.dto.request.UserUpdateRequest;
 import org.graphbackend.dto.request.LoginRequest;
 import org.graphbackend.dto.response.AuthResponse;
 import org.graphbackend.dto.response.CreateUserResponse;
@@ -237,5 +238,65 @@ class UserServiceTest {
         assertThat(result.getFirst().id()).isEqualTo(1);
 
         verify(userRepository).findAll();
+    }
+
+    @Test
+    @DisplayName("getByCompanyIdWithoutReadOnly возвращает тот же результат, что оптимизированный метод")
+    void getByCompanyId_baselineAndOptimizedAreEquivalent() {
+        when(userRepository.findByCompanyId(1)).thenReturn(List.of(testUser));
+
+        List<UserReadResponse> optimized = userService.getByCompanyId(1);
+        List<UserReadResponse> baseline = userService.getByCompanyIdWithoutReadOnly(1);
+
+        assertThat(baseline).isEqualTo(optimized);
+        verify(userRepository, times(2)).findByCompanyId(1);
+    }
+
+    @Test
+    @DisplayName("update: имя и email изменяются, возвращается UserResponse")
+    void update_success() {
+        when(userRepository.findById(1)).thenReturn(Optional.of(testUser));
+        when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
+        when(userRepository.save(testUser)).thenReturn(testUser);
+
+        var response = userService.update(1, new UserUpdateRequest("New Name", "new@example.com", null));
+
+        assertThat(response.name()).isEqualTo("New Name");
+        assertThat(response.email()).isEqualTo("new@example.com");
+        assertThat(testUser.getName()).isEqualTo("New Name");
+        verify(userRepository).save(testUser);
+    }
+
+    @Test
+    @DisplayName("update: email уже занят — CONFLICT")
+    void update_emailConflict() {
+        when(userRepository.findById(1)).thenReturn(Optional.of(testUser));
+        when(userRepository.existsByEmail("busy@example.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> userService.update(1, new UserUpdateRequest(null, "busy@example.com", null)))
+                .isInstanceOf(ResponseStatusException.class)
+                .matches(ex -> ((ResponseStatusException) ex).getStatusCode() == HttpStatus.CONFLICT);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("delete: пользователь удаляется по существующему id")
+    void delete_success() {
+        when(userRepository.existsById(1)).thenReturn(true);
+
+        userService.delete(1);
+
+        verify(userRepository).deleteById(1);
+    }
+
+    @Test
+    @DisplayName("delete: пользователь не найден — NOT_FOUND")
+    void delete_notFound() {
+        when(userRepository.existsById(404)).thenReturn(false);
+
+        assertThatThrownBy(() -> userService.delete(404))
+                .isInstanceOf(ResponseStatusException.class)
+                .matches(ex -> ((ResponseStatusException) ex).getStatusCode() == HttpStatus.NOT_FOUND);
+        verify(userRepository, never()).deleteById(any());
     }
 }

@@ -43,6 +43,8 @@ services:
     build:
       context: ./graphFrontend
       dockerfile: Dockerfile
+      args:
+        VITE_SITE_URL: ${VITE_SITE_URL:-http://localhost}
     container_name: graph-frontend
     restart: unless-stopped
     depends_on:

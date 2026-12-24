@@ -63,6 +63,15 @@ public class SkillService {
 
     @Transactional(readOnly = true)
     public List<SkillResponse> getAll() {
+        return readAllSkills();
+    }
+
+    @Transactional
+    public List<SkillResponse> getAllWithoutReadOnly() {
+        return readAllSkills();
+    }
+
+    private List<SkillResponse> readAllSkills() {
         return skillRepository.findAll().stream()
                 .map(this::toResponse)
                 .toList();

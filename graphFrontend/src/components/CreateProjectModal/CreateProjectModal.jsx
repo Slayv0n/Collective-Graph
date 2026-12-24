@@ -1,470 +1,300 @@
-import { useState, useEffect, useRef } from 'react';
-import { useForm } from 'react-hook-form';
-import { jwtDecode } from 'jwt-decode';
-import { useAuth } from '../../AuthContext';
-import IconInput from '../IconInput/IconInput.jsx';
-import down from '../../assets/icons/arr-down.svg';
-import x from '../../assets/icons/x.svg';
-import Slider from 'rc-slider';
-import 'rc-slider/assets/index.css';
-import './CreateProjectModal.css';
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../../api/client';
+import { useCompanyData } from '../../context/CompanyDataContext';
+import { recommendTeam } from '../../utils/graph';
+import Modal from '../Modal/Modal.jsx';
+import SelectDropdown from '../SelectDropdown/SelectDropdown.jsx';
 
-function CreateProjectModal({ isOpen, onClose, onProjectCreated }) {
-    const { user } = useAuth();
+const createEmptyForm = (leadId = '') => ({
+    name: '',
+    leadId: leadId ? String(leadId) : '',
+    teamSizeMin: 3,
+    teamSizeMax: 5,
+    requiredSkillIds: [],
+    mandatoryIds: [],
+    newConnectionsPct: 35,
+});
 
-    const {
-        register,
-        handleSubmit,
-        formState: { errors, isSubmitting }
-    } = useForm({
-        defaultValues: {
-            name: '',
-            teamSizeMin: 1,
-            teamSizeMax: 10
-        },
-        mode: 'onChange'
+function CreateProjectModal({ open, onClose, onCreated }) {
+    const { users, projects, skills, companyId, refresh } = useCompanyData();
+    const [form, setForm] = useState(createEmptyForm());
+    const [preview, setPreview] = useState(null);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    const userOptions = useMemo(() => users.map((employee) => ({
+        value: String(employee.id),
+        label: employee.name,
+        sublabel: [employee.position, employee.department].filter(Boolean).join(' · '),
+    })), [users]);
+    const skillOptions = useMemo(() => skills.map((skill) => ({
+        value: String(skill.id),
+        label: skill.name,
+    })), [skills]);
+    const mandatoryOptions = useMemo(
+        () => userOptions.filter((option) => option.value !== String(form.leadId)),
+        [userOptions, form.leadId],
+    );
+
+    useEffect(() => {
+        if (!open) return;
+        setForm(createEmptyForm(users[0]?.id));
+        setPreview(null);
+        setError('');
+        setBusy(false);
+    }, [open]);
+
+    const updateForm = (patch) => {
+        setForm((previous) => ({ ...previous, ...patch }));
+        setPreview(null);
+        if (error) setError('');
+    };
+
+    const collectPayload = () => ({
+        companyId,
+        name: form.name.trim(),
+        leadId: Number(form.leadId),
+        teamSizeMin: Number(form.teamSizeMin),
+        teamSizeMax: Number(form.teamSizeMax),
+        newConnectionsPct: Number(form.newConnectionsPct),
+        mandatoryIds: form.mandatoryIds.map(Number),
+        requiredSkills: form.requiredSkillIds.map((skillId) => ({ skillId: Number(skillId), minLevel: 3 })),
     });
 
-    const [range, setRange] = useState([0, 100]);
-    const [isEnabled, setIsEnabled] = useState(false);
-
-    const [allEmployees, setAllEmployees] = useState([]);
-    const [isLoadingEmployees, setIsLoadingEmployees] = useState(false);
-
-    const [leadQuery, setLeadQuery] = useState('');
-    const [leadDropdownOpen, setLeadDropdownOpen] = useState(false);
-    const [leadFiltered, setLeadFiltered] = useState([]);
-    const [selectedLead, setSelectedLead] = useState(null);
-    const leadRef = useRef(null);
-    const [leadNotFoundError, setLeadNotFoundError] = useState(false);
-    const [leadConflictError, setLeadConflictError] = useState(false);
-
-    const [memberQuery, setMemberQuery] = useState('');
-    const [memberDropdownOpen, setMemberDropdownOpen] = useState(false);
-    const [memberFiltered, setMemberFiltered] = useState([]);
-    const [selectedMembers, setSelectedMembers] = useState([]);
-    const memberRef = useRef(null);
-    const [memberNotFoundError, setMemberNotFoundError] = useState(false);
-    const [memberConflictError, setMemberConflictError] = useState(false);
-
-    const [apiError, setApiError] = useState(null);
-
-    useEffect(() => {
-        if (!isOpen) return;
-
-        setLeadQuery('');
-        setMemberQuery('');
-        setSelectedLead(null);
-        setSelectedMembers([]);
-        setLeadDropdownOpen(false);
-        setMemberDropdownOpen(false);
-        setAllEmployees([]);
-        setLeadNotFoundError(false);
-        setLeadConflictError(false);
-        setMemberNotFoundError(false);
-        setMemberConflictError(false);
-        setApiError(null);
-        setRange([0, 100]);
-        setIsEnabled(false);
-
-        let companyId = user?.companyId;
-        if (!companyId) {
-            const token = localStorage.getItem('access_token');
-            if (token) {
-                try { companyId = jwtDecode(token).companyId; }
-                catch (e) { console.error(e); }
-            }
+    const validate = () => {
+        if (!form.name.trim()) return 'Укажите название проекта';
+        if (!form.leadId) return 'Выберите руководителя проекта';
+        if (form.teamSizeMin === '' || form.teamSizeMax === '') {
+            return 'Укажите минимальный и максимальный размер команды';
         }
+        const min = Number(form.teamSizeMin);
+        const max = Number(form.teamSizeMax);
+        if (!Number.isInteger(min) || !Number.isInteger(max)
+            || min < 0 || max < 0 || min > 99 || max > 99 || max < min) {
+            return 'Размер команды должен быть целым числом от 0 до 99, максимум не меньше минимума';
+        }
+        if (1 + form.mandatoryIds.length > Math.max(1, max)) {
+            return 'Максимальный размер команды меньше количества обязательных участников';
+        }
+        return '';
+    };
 
-        if (!companyId) {
-            setApiError('Не удалось определить компанию');
+    const handlePreview = () => {
+        const validationError = validate();
+        if (validationError) {
+            setError(validationError);
             return;
         }
-
-        setIsLoadingEmployees(true);
-
-        fetch(`http://localhost:8080/api/users/get/company/${companyId}`, {
-            headers: { 'Authorization': `Bearer ${localStorage.getItem('access_token')}` }
-        })
-            .then(r => { if (!r.ok) throw new Error('Ошибка загрузки'); return r.json(); })
-            .then(data => setAllEmployees(data))
-            .catch(err => { console.error(err); setApiError('Ошибка загрузки сотрудников'); })
-            .finally(() => setIsLoadingEmployees(false));
-    }, [isOpen, user]);
-
-    useEffect(() => {
-        if (!allEmployees.length) return;
-        const selectedMemberIds = new Set(selectedMembers.map(m => m.id));
-        setLeadFiltered(
-            allEmployees.filter(emp =>
-                !selectedMemberIds.has(emp.id) &&
-                emp.name.toLowerCase().includes(leadQuery.toLowerCase())
-            )
-        );
-    }, [leadQuery, allEmployees, selectedMembers]);
-
-    useEffect(() => {
-        if (!allEmployees.length) return;
-        const selectedMemberIds = new Set(selectedMembers.map(m => m.id));
-        setMemberFiltered(
-            allEmployees.filter(emp =>
-                !selectedMemberIds.has(emp.id) &&
-                emp.id !== selectedLead?.id &&
-                emp.name.toLowerCase().includes(memberQuery.toLowerCase())
-            )
-        );
-    }, [memberQuery, allEmployees, selectedMembers, selectedLead]);
-
-    useEffect(() => {
-        const handleClickOutside = (e) => {
-            if (leadRef.current && !leadRef.current.contains(e.target)) setLeadDropdownOpen(false);
-            if (memberRef.current && !memberRef.current.contains(e.target)) setMemberDropdownOpen(false);
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
-
-    useEffect(() => {
-        if (isOpen) {
-            const originalStyle = window.getComputedStyle(document.body).overflow;
-            document.body.style.overflow = 'hidden';
-            return () => { document.body.style.overflow = originalStyle; };
-        }
-    }, [isOpen]);
-
-    useEffect(() => {
-        const handleEsc = (e) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', handleEsc);
-        return () => window.removeEventListener('keydown', handleEsc);
-    }, [onClose]);
-
-    const handleLeadSelect = (employee) => {
-        setSelectedLead(employee);
-        setLeadQuery(employee.name);
-        setLeadDropdownOpen(false);
-        setLeadNotFoundError(false);
-        setLeadConflictError(false);
-        if (selectedMembers.some(m => m.id === employee.id)) {
-            setSelectedMembers(selectedMembers.filter(m => m.id !== employee.id));
-        }
-    };
-
-    const handleMemberSelect = (employee) => {
-        setSelectedMembers([...selectedMembers, employee]);
-        setMemberQuery('');
-        setMemberDropdownOpen(false);
-        setMemberNotFoundError(false);
-        setMemberConflictError(false);
-        if (selectedLead?.id === employee.id) {
-            setSelectedLead(null);
-            setLeadQuery('');
-        }
-    };
-
-    const handleMemberRemove = (id) => {
-        setSelectedMembers(selectedMembers.filter(m => m.id !== id));
-    };
-
-    const handleLeadBlur = () => {
-        if (!leadQuery.trim()) return;
-        const exactMatch = allEmployees.find(emp =>
-            emp.name.toLowerCase() === leadQuery.trim().toLowerCase()
-        );
-        if (exactMatch) {
-            if (selectedMembers.some(m => m.id === exactMatch.id)) {
-                setLeadQuery(''); setSelectedLead(null);
-                setLeadConflictError(true);
-                setTimeout(() => setLeadConflictError(false), 3000);
-            } else {
-                handleLeadSelect(exactMatch);
-            }
-        } else {
-            setLeadQuery(''); setSelectedLead(null);
-            setLeadNotFoundError(true);
-            setTimeout(() => setLeadNotFoundError(false), 3000);
-        }
-    };
-
-    const handleMemberKeyDown = (e) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            if (!memberQuery.trim()) return;
-            const exactMatch = allEmployees.find(emp =>
-                emp.name.toLowerCase() === memberQuery.trim().toLowerCase()
-            );
-            if (exactMatch) {
-                if (exactMatch.id === selectedLead?.id || selectedMembers.some(m => m.id === exactMatch.id)) {
-                    setMemberQuery('');
-                    setMemberConflictError(true);
-                    setTimeout(() => setMemberConflictError(false), 3000);
-                } else {
-                    handleMemberSelect(exactMatch);
-                }
-            } else {
-                setMemberQuery('');
-                setMemberNotFoundError(true);
-                setTimeout(() => setMemberNotFoundError(false), 3000);
-            }
-        }
-    };
-
-    const onSubmit = async (data) => {
-        setApiError(null);
-
-        if (!selectedLead) {
-            setApiError('Выберите руководителя проекта');
-            return;
-        }
-
-        let companyId = user?.companyId;
-        if (!companyId) {
-            const token = localStorage.getItem('access_token');
-            if (token) {
-                try { companyId = jwtDecode(token).companyId; } catch (e) {}
-            }
-        }
-
-        if (!companyId) {
-            setApiError('Не удалось определить компанию');
-            return;
-        }
-
-        const payload = {
-            companyId,
-            leadId: selectedLead.id,
-            name: data.name,
-            teamSizeMin: Number(data.teamSizeMin),
-            teamSizeMax: Number(data.teamSizeMax),
-            newConnectionsPct: range[1],
-            members: [
-                { userId: selectedLead.id, role: 'ADMIN', isMandatory: true },
-                ...selectedMembers.map(m => ({ userId: m.id, role: 'EMPLOYEE', isMandatory: true }))
-            ],
-            requiredSkills: []
-        };
-
+        setError('');
         try {
-            const response = await fetch('http://localhost:8080/api/projects/create', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${localStorage.getItem('access_token')}`
-                },
-                body: JSON.stringify(payload)
-            });
-
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.message || `Ошибка сервера: ${response.status}`);
-            }
-
-            if (onProjectCreated) await onProjectCreated();
-
-            onClose();
-        } catch (error) {
-            console.error('Ошибка создания проекта:', error);
-            setApiError(error.message || 'Не удалось создать проект');
+            const payload = collectPayload();
+            const result = recommendTeam(
+                { users, projects, skills },
+                payload,
+            );
+            setPreview(result);
+        } catch (previewError) {
+            setError(previewError.message || 'Не удалось подобрать команду');
         }
     };
 
-    if (!isOpen) return null;
+    const handleCreateSkill = async (name) => {
+        const created = await api.post('/skills/create', { name, companyId });
+        await refresh({ silent: true });
+        updateForm({
+            requiredSkillIds: [...new Set([...form.requiredSkillIds, String(created.id)])],
+        });
+        return created;
+    };
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        const validationError = validate();
+        if (validationError) {
+            setError(validationError);
+            return;
+        }
+        setBusy(true);
+        setError('');
+        try {
+            const payload = collectPayload();
+            const leadId = Number(form.leadId);
+            const mandatoryIds = [...new Set(form.mandatoryIds.map(Number))].filter((id) => id !== leadId);
+            const recommendedExtras = (preview?.members || [])
+                .map((member) => Number(member.id))
+                .filter((id) => id !== leadId && !mandatoryIds.includes(id));
+            const members = [
+                { userId: leadId, role: 'ADMIN', isMandatory: true },
+                ...mandatoryIds.map((id) => ({ userId: id, role: 'EMPLOYEE', isMandatory: true })),
+                ...recommendedExtras.map((id) => ({ userId: id, role: 'EMPLOYEE', isMandatory: false })),
+            ];
+
+            await api.post('/projects/create', {
+                companyId: payload.companyId,
+                name: payload.name,
+                leadId,
+                teamSizeMin: payload.teamSizeMin,
+                teamSizeMax: payload.teamSizeMax,
+                newConnectionsPct: payload.newConnectionsPct,
+                members,
+                requiredSkills: payload.requiredSkills,
+            });
+            await onCreated?.();
+            onClose();
+        } catch (requestError) {
+            setError(requestError.message || 'Не удалось создать проект');
+        } finally {
+            setBusy(false);
+        }
+    };
 
     return (
-        <div className="modal-overlay" onClick={onClose}>
-            <div className="create-container" onClick={(e) => e.stopPropagation()}>
-                <div className='form-container'>
-                    <h1 className='form-title'>Новый проект</h1>
-                    <img className='exit-icon' src={x} onClick={onClose} alt="Закрыть" />
-                    <form className='create-form' onSubmit={handleSubmit(onSubmit)}>
-                        <div className='left-section-create'>
-                            <div className='field-container'>
-                                <span className='field-title'>Название проекта</span>
+        <Modal open={open} onClose={onClose} title="Новый проект" size="wide">
+            <form className="modal-form" onSubmit={handleSubmit} noValidate>
+                <div className="form-grid-2">
+                    <div className="form-col">
+                        <label className="form-field">
+                            <span>Название проекта</span>
+                            <input
+                                type="text"
+                                name="name"
+                                className="field-input"
+                                placeholder="Например, Платформа аналитики"
+                                value={form.name}
+                                onChange={(event) => updateForm({ name: event.target.value })}
+                            />
+                        </label>
+                        <div className="form-field">
+                            <span>Руководитель</span>
+                            <SelectDropdown
+                                options={userOptions}
+                                value={form.leadId}
+                                onChange={(leadId) => {
+                                    updateForm({
+                                        leadId,
+                                        mandatoryIds: form.mandatoryIds.filter((id) => String(id) !== leadId),
+                                    });
+                                }}
+                                placeholder="Начните вводить ФИО руководителя"
+                                emptyText="Сотрудники не найдены"
+                                ariaLabel="Руководитель проекта"
+                            />
+                        </div>
+                        <div className="form-field">
+                            <span>Размер команды</span>
+                            <div className="grid grid-cols-2 gap-4">
                                 <input
-                                    className='field-input'
-                                    placeholder='Название'
-                                    {...register('name', {
-                                        required: 'Обязательное поле',
-                                        minLength: { value: 2, message: 'Минимум 2 символа' }
-                                    })}
+                                    type="number"
+                                    name="teamSizeMin"
+                                    className="field-input team-size-input h-8 min-w-0 px-4 text-center text-[1.15rem]"
+                                    value={form.teamSizeMin}
+                                    min="0"
+                                    max="99"
+                                    placeholder="От"
+                                    onChange={(event) => updateForm({ teamSizeMin: event.target.value })}
+                                    aria-label="Минимальный размер команды"
                                 />
-                                {errors.name && <span className="error-field">{errors.name.message}</span>}
-                            </div>
-
-                            <div className='field-container' ref={leadRef}>
-                                <span className='field-title'>Руководитель</span>
-                                <div className="input-dropdown-wrapper">
-                                    <IconInput
-                                        wrapperClassName="department-input-wrapper"
-                                        className="department-input"
-                                        placeholder={isLoadingEmployees ? "Загрузка..." : "ФИО"}
-                                        icon={down}
-                                        position="right"
-                                        disabled={isLoadingEmployees}
-                                        value={leadQuery}
-                                        onChange={(e) => {
-                                            e.target.value = e.target.value.replace(/[^a-zA-Zа-яА-ЯёЁ\s\-]/g, '');
-                                            setLeadQuery(e.target.value);
-                                            setLeadDropdownOpen(true);
-                                        }}
-                                        onFocus={() => !isLoadingEmployees && setLeadDropdownOpen(true)}
-                                        onBlur={handleLeadBlur}
-                                    />
-                                    {leadDropdownOpen && leadFiltered.length > 0 && (
-                                        <div className="dropdown-list">
-                                            {leadFiltered.map(emp => (
-                                                <div key={emp.id} className="dropdown-item" onClick={() => handleLeadSelect(emp)}>
-                                                    <span className="dropdown-name">{emp.name}</span>
-                                                    <span className="dropdown-position">{emp.position || emp.role}</span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                                {leadNotFoundError && <span className="error-field">Сотрудник не найден</span>}
-                                {leadConflictError && <span className="error-field">Уже в списке сотрудников</span>}
-                            </div>
-
-                            <div className='field-container'>
-                                <span className='field-title'>Размер команды</span>
-                                <div className='team-quantity'>
-                                    <div className='num-container'>
-                                        <span className='num-text'>От</span>
-                                        <input
-                                            className='num-input'
-                                            type="number"
-                                            min="1"
-                                            {...register('teamSizeMin', {
-                                                required: 'Обязательное поле',
-                                                min: { value: 1, message: 'Минимум 1' },
-                                                valueAsNumber: true
-                                            })}
-                                        />
-                                    </div>
-                                    <div className='num-container'>
-                                        <span className='num-text'>До</span>
-                                        <input
-                                            className='num-input'
-                                            type="number"
-                                            min="1"
-                                            {...register('teamSizeMax', {
-                                                required: 'Обязательное поле',
-                                                min: { value: 1, message: 'Минимум 1' },
-                                                valueAsNumber: true,
-                                                validate: (val, formValues) =>
-                                                    Number(val) >= Number(formValues.teamSizeMin) || 'Макс. должен быть ≥ мин.'
-                                            })}
-                                        />
-                                    </div>
-                                </div>
-                                {errors.teamSizeMin && <span className="error-field">{errors.teamSizeMin.message}</span>}
-                                {errors.teamSizeMax && <span className="error-field">{errors.teamSizeMax.message}</span>}
-                            </div>
-
-                            <div className='field-container'>
-                                <span className='field-title'>Необходимые навыки</span>
-                                <IconInput
-                                    icon={down}
-                                    position='right'
-                                    wrapperClassName='wrapper-field'
-                                    className='field-input'
-                                    placeholder='Программирование'
+                                <input
+                                    type="number"
+                                    name="teamSizeMax"
+                                    className="field-input team-size-input h-8 min-w-0 px-4 text-center text-[1.15rem]"
+                                    value={form.teamSizeMax}
+                                    min="0"
+                                    max="99"
+                                    placeholder="До"
+                                    onChange={(event) => updateForm({ teamSizeMax: event.target.value })}
+                                    aria-label="Максимальный размер команды"
                                 />
                             </div>
+                            <span className="text-[0.8rem] [color:var(--black-color-50)]">
+                                Допустимый диапазон: от 0 до 99
+                            </span>
                         </div>
+                        <div className="form-field">
+                            <span>Необходимые навыки</span>
+                            <SelectDropdown
+                                options={skillOptions}
+                                value={form.requiredSkillIds}
+                                onChange={(requiredSkillIds) => updateForm({ requiredSkillIds })}
+                                multiple
+                                placeholder="Начните вводить название навыка"
+                                emptyText="Навыки не найдены"
+                                onCreate={handleCreateSkill}
+                                createLabel="Создать навык"
+                                ariaLabel="Необходимые навыки проекта"
+                            />
+                        </div>
+                    </div>
 
-                        <div className='right-section-create'>
-                            <div className='field-container' ref={memberRef}>
-                                <span className='field-title'>Необходимые сотрудники</span>
-                                <div className="input-dropdown-wrapper">
-                                    <IconInput
-                                        wrapperClassName="department-input-wrapper"
-                                        className="department-input"
-                                        placeholder={isLoadingEmployees ? "Загрузка..." : "ФИО"}
-                                        icon={down}
-                                        position="right"
-                                        disabled={isLoadingEmployees}
-                                        value={memberQuery}
-                                        onChange={(e) => {
-                                            e.target.value = e.target.value.replace(/[^a-zA-Zа-яА-ЯёЁ\s\-]/g, '');
-                                            setMemberQuery(e.target.value);
-                                            setMemberDropdownOpen(true);
-                                        }}
-                                        onFocus={() => !isLoadingEmployees && setMemberDropdownOpen(true)}
-                                        onKeyDown={handleMemberKeyDown}
-                                    />
-                                    {memberDropdownOpen && memberFiltered.length > 0 && (
-                                        <div className="dropdown-list">
-                                            {memberFiltered.map(emp => (
-                                                <div key={emp.id} className="dropdown-item" onClick={() => handleMemberSelect(emp)}>
-                                                    <span className="dropdown-name">{emp.name}</span>
-                                                    <span className="dropdown-position">{emp.position || emp.role}</span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
+                    <div className="form-col">
+                        <div className="form-field">
+                            <span>Обязательные сотрудники</span>
+                            <SelectDropdown
+                                options={mandatoryOptions}
+                                value={form.mandatoryIds}
+                                onChange={(mandatoryIds) => updateForm({ mandatoryIds })}
+                                multiple
+                                placeholder="Начните вводить имя сотрудника"
+                                emptyText="Сотрудники не найдены"
+                                ariaLabel="Обязательные сотрудники проекта"
+                            />
+                        </div>
+                        <label className="form-field">
+                            <span>
+                                Целевой процент новых связей:{' '}
+                                <strong>{form.newConnectionsPct}%</strong>
+                            </span>
+                            <input
+                                type="range"
+                                name="newConnectionsPct"
+                                min="0"
+                                max="100"
+                                className="range-input"
+                                value={form.newConnectionsPct}
+                                onChange={(event) => updateForm({ newConnectionsPct: event.target.value })}
+                            />
+                        </label>
+                        {preview && (
+                            <div className="recommend-box">
+                                <div className="recommend-title">Предварительный расчёт команды</div>
+                                <div>
+                                    Уровень команды:{' '}
+                                    <strong className={`grade-color-${preview.gradeColor}`}>
+                                        {preview.teamGrade} / 10
+                                    </strong>
+                                    {' '}· Новых связей: <strong>{preview.actualNewConnectPct}%</strong>
                                 </div>
-                                {memberNotFoundError && <span className="error-field">Сотрудник не найден</span>}
-                                {memberConflictError && <span className="error-field">Уже выбран</span>}
-
-                                {selectedMembers.length > 0 && (
-                                    <div className="selected-members">
-                                        {selectedMembers.map(emp => (
-                                            <div key={emp.id} className="member-tag">
-                                                <span className="member-tag-name">{emp.name}</span>
-                                                <button type="button" className="member-tag-remove" onClick={() => handleMemberRemove(emp.id)}>×</button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className='field-container'>
-                                <span className='field-title'>Процент новых связей</span>
-                                <div className='slider-container'>
-                                    <div className='slider-nums-container'>
-                                        <input className='slider-num' value={range[0]} readOnly />
-                                        <input className='slider-num' value={range[1]} readOnly />
-                                    </div>
-                                    <Slider className='slider'
-                                        range
-                                        min={0}
-                                        max={100}
-                                        value={range}
-                                        onChange={(newRange) => setRange(newRange)}
-                                    />
+                                <div style={{ marginTop: '6px' }}>
+                                    {preview.members.map((member) => (
+                                        <span
+                                            key={member.id}
+                                            className="pm-member-link"
+                                            style={{ display: 'inline-block', margin: '2px' }}
+                                        >
+                                            {member.name}{member.isLead ? ' ★' : ''}
+                                        </span>
+                                    ))}
                                 </div>
                             </div>
-
-                            <div className='field-container'>
-                                <label className='switch-container'>
-                                    <input className='switch'
-                                        type="checkbox"
-                                        checked={isEnabled}
-                                        onChange={(e) => setIsEnabled(e.target.checked)}
-                                    />
-                                    <span className='switch-slider'></span>
-                                    <span className='field-title'>Расширенные настройки</span>
-                                </label>
-                                <span className='switch-info'>Автоматические</span>
-                            </div>
-                        </div>
-
-                        {apiError && <div className="api-error-message">{apiError}</div>}
-
-                        <div className='buttons-container'>
-                            <button type="button" className='cancel-button' onClick={onClose} disabled={isSubmitting}>Отмена</button>
-                            <button
-                                type="submit"
-                                className='create-button'
-                                disabled={isSubmitting || isLoadingEmployees || !selectedLead}
-                            >
-                                {isSubmitting ? 'Создание...' : 'Создать'}
-                            </button>
-                        </div>
-                    </form>
+                        )}
+                    </div>
                 </div>
-            </div>
-        </div>
+
+                {error && <div className="form-error">{error}</div>}
+
+                <div className="modal-actions">
+                    <button type="button" className="btn-secondary" onClick={handlePreview} disabled={busy}>
+                        Подобрать команду
+                    </button>
+                    <button type="button" className="btn-secondary" onClick={onClose} disabled={busy}>
+                        Отмена
+                    </button>
+                    <button type="submit" className="btn-primary" disabled={busy}>
+                        {busy ? 'Создание...' : 'Создать проект'}
+                    </button>
+                </div>
+            </form>
+        </Modal>
     );
 }
 

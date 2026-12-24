@@ -1,6 +1,8 @@
 package org.graphbackend.controller;
 
 import org.graphbackend.dto.request.ProjectCreateRequest;
+import org.graphbackend.dto.request.ProjectDatesUpdateRequest;
+import org.graphbackend.dto.request.ProjectStatusUpdateRequest;
 import org.graphbackend.dto.request.ProjectUpdateRequest;
 import org.graphbackend.dto.response.ProjectApprovedListResponse;
 import org.graphbackend.dto.response.ProjectApprovedResponse;
@@ -59,6 +61,36 @@ public class ProjectController {
             @PathVariable("projectRequestId") Integer projectRequestId) {
         ProjectApprovedResponse confirmed = projectService.confirm(projectRequestId);
         return ResponseEntity.status(HttpStatus.CREATED).body(confirmed);
+    }
+
+    @Operation(summary = "Изменить статус проекта", description = "Устанавливает один из статусов: PLANNED, ACTIVE, COMPLETED, CANCELLED, NOT_ACTIVE")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Статус проекта обновлён",
+                    content = @Content(schema = @Schema(implementation = ProjectApprovedResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Некорректный статус"),
+            @ApiResponse(responseCode = "404", description = "Проект не найден")
+    })
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ProjectApprovedResponse> updateStatus(
+            @Parameter(description = "Идентификатор проекта", required = true, example = "1")
+            @PathVariable("id") Integer id,
+            @Valid @RequestBody ProjectStatusUpdateRequest dto) {
+        return ResponseEntity.ok(projectService.updateStatus(id, dto.status()));
+    }
+
+    @Operation(summary = "Изменить даты проекта", description = "Устанавливает или очищает даты начала и окончания проекта")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Даты проекта обновлены",
+                    content = @Content(schema = @Schema(implementation = ProjectApprovedResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Дата окончания раньше даты начала"),
+            @ApiResponse(responseCode = "404", description = "Проект не найден")
+    })
+    @PatchMapping("/{id}/dates")
+    public ResponseEntity<ProjectApprovedResponse> updateDates(
+            @Parameter(description = "Идентификатор проекта", required = true, example = "1")
+            @PathVariable("id") Integer id,
+            @Valid @RequestBody ProjectDatesUpdateRequest dto) {
+        return ResponseEntity.ok(projectService.updateDates(id, dto.startDate(), dto.endDate()));
     }
 
     @Operation(summary = "Получить утверждённый проект по ID", description = "Возвращает данные утверждённого проекта по его идентификатору")

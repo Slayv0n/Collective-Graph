@@ -15,8 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -49,12 +51,20 @@ public class DepartmentService {
         User head = userRepository.findById(request.headId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Head user not found: " + request.headId()));
+        if (head.getCompany() == null || !head.getCompany().getId().equals(company.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Head user and department must belong to the same company");
+        }
+        if (head.getDepartment() != null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Head user already belongs to another department: " + head.getDepartment().getName());
+        }
 
         departmentRepository.findByHeadId(request.headId()).ifPresent(oldDepartment -> {
-            if (!oldDepartment.getId().equals(request.headId())) {
-                oldDepartment.setHead(null);
-                departmentRepository.save(oldDepartment);
-            }
+            oldDepartment.setHead(null);
+            departmentRepository.save(oldDepartment);
         });
 
         var department = new Department(company, request.name(), head);
@@ -74,6 +84,11 @@ public class DepartmentService {
                 User user = userRepository.findById(employerId)
                         .orElseThrow(() -> new ResponseStatusException(
                                 HttpStatus.NOT_FOUND, "User not found: " + employerId));
+                if (user.getCompany() == null || !user.getCompany().getId().equals(company.getId())) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "User and department must belong to the same company");
+                }
                 user.setDepartment(department);
                 usersToUpdate.add(user);
             }
@@ -136,6 +151,7 @@ public class DepartmentService {
     public DepartmentResponse update(Integer id, DepartmentUpdateRequest request) {
         Department department = departmentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found: " + id));
+        Integer companyId = department.getCompany().getId();
 
         departmentRepository.findByNameAndCompanyId(request.name(), department.getCompany().getId())
                 .ifPresent(existing -> {
@@ -147,54 +163,68 @@ public class DepartmentService {
                     }
                 });
 
+        if (request.headId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Head user is required");
+        }
         User head = userRepository.findById(request.headId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Head user not found: " + request.headId()));
+        if (head.getCompany() == null || !companyId.equals(head.getCompany().getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Head user and department must belong to the same company");
+        }
+        if (head.getDepartment() != null
+                && !head.getDepartment().getId().equals(department.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Head user already belongs to another department: " + head.getDepartment().getName());
+        }
 
         departmentRepository.findByHeadId(request.headId()).ifPresent(oldDepartment -> {
             if (!oldDepartment.getId().equals(department.getId())) {
                 oldDepartment.setHead(null);
+                departmentRepository.save(oldDepartment);
             }
         });
+
+        List<User> currentEmployees = userRepository.findByDepartmentId(department.getId());
+        Set<Integer> requestedEmployeeIds = new LinkedHashSet<>();
+        if (request.employersIds() != null) {
+            request.employersIds().stream().filter(java.util.Objects::nonNull)
+                    .forEach(requestedEmployeeIds::add);
+        } else {
+            currentEmployees.forEach(employee -> requestedEmployeeIds.add(employee.getId()));
+        }
+        requestedEmployeeIds.add(head.getId());
+
+        Map<Integer, User> resolvedEmployees = new LinkedHashMap<>();
+        for (Integer employeeId : requestedEmployeeIds) {
+            User employee = userRepository.findById(employeeId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "User not found: " + employeeId));
+            if (employee.getCompany() == null || !companyId.equals(employee.getCompany().getId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "User and department must belong to the same company");
+            }
+            resolvedEmployees.put(employeeId, employee);
+        }
 
         department.setName(request.name());
         department.setHead(head);
 
-        head.setDepartment(department);
-        userRepository.save(head);
+        Map<Integer, User> affectedUsers = new LinkedHashMap<>();
+        currentEmployees.forEach(employee -> affectedUsers.put(employee.getId(), employee));
+        resolvedEmployees.forEach(affectedUsers::put);
 
-        if (request.employersIds() != null) {
-            Set<Integer> newEmployeeIds = new HashSet<>(request.employersIds());
-
-            Set<User> currentEmployees = new HashSet<>(userRepository.findByDepartmentId(department.getId()));
-            Set<Integer> currentEmployeeIds = currentEmployees.stream()
-                    .map(User::getId)
-                    .collect(Collectors.toSet());
-
-            for (User employee : currentEmployees) {
-                if (!newEmployeeIds.contains(employee.getId())) {
-                    employee.setDepartment(null);
-                }
-            }
-
-            Set<Integer> idsToAdd = newEmployeeIds.stream()
-                    .filter(eid -> !currentEmployeeIds.contains(eid))
-                    .collect(Collectors.toSet());
-
-            if (!idsToAdd.isEmpty()) {
-                List<User> newEmployees = userRepository.findAllById(idsToAdd);
-
-                if (newEmployees.size() != idsToAdd.size()) {
-                    Set<Integer> foundIds = newEmployees.stream().map(User::getId).collect(Collectors.toSet());
-                    idsToAdd.removeAll(foundIds);
-                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Employees not found: " + idsToAdd);
-                }
-
-                for (User emp : newEmployees) {
-                    emp.setDepartment(department);
-                }
+        for (User employee : currentEmployees) {
+            if (!requestedEmployeeIds.contains(employee.getId())) {
+                employee.setDepartment(null);
             }
         }
+        resolvedEmployees.values().forEach(employee -> employee.setDepartment(department));
+        userRepository.saveAll(affectedUsers.values());
 
         return toResponse(department);
     }

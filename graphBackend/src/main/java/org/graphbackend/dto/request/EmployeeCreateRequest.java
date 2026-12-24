@@ -3,6 +3,7 @@ package org.graphbackend.dto.request;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 public record EmployeeCreateRequest(
         @NotNull
@@ -16,6 +17,9 @@ public record EmployeeCreateRequest(
 
         @NotBlank
         @Email
-        String email
+        String email,
+
+        @JsonProperty("departmentId")
+        Integer departmentId
 ) {
 }
