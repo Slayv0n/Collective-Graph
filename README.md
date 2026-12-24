@@ -2,7 +2,7 @@
 
 Учебный web-проект для визуализации связей сотрудников, отделов и проектов компании.
 Фронтенд сделан на **React + Vite**, часть страниц и компонентов пересобрана на **Tailwind CSS**.
-Бэкенд — **Spring Boot 4 + PostgreSQL 16 + Flyway**. Дизайн сохранён по эталону CMS-версии из `cms-lab/`.
+Бэкенд — **Spring Boot 4 + PostgreSQL 16 + Flyway**.
 
 ## Возможности
 
@@ -51,7 +51,7 @@ graph-frontend (nginx)
 | Swagger UI | http://localhost:8080/swagger-ui.html | документация API |
 | PostgreSQL | `localhost:5433` | БД `graph` |
 
-Порты и публичный адрес сайта задаются в `.env` (см. `.env.example`).
+Порты и публичный адрес сайта задаются в `.env`.
 
 ## Запуск с нуля на другой машине
 
@@ -85,8 +85,6 @@ graph-frontend (nginx)
    ```bash
    docker compose ps
    ```
-
-   Первый запуск занимает несколько минут: Maven собирает JAR, npm — frontend, PostgreSQL проходит миграции.
 
 5. Открыть в браузере:
 
@@ -293,4 +291,3 @@ collective-graph/
 - `GraphSnapshotService` и `/api/graph/snapshot` возвращают 12 пользователей, 4 отдела, 5 проектов и 8 навыков;
 - `mvn test`: 77 тестов, 0 ошибок и падений;
 - `npm run build` и `npm run lint`: успешно, 0 ошибок линтера;
-- Lighthouse: mobile Performance 99–100, SEO 100; desktop Performance 100, SEO 100.
