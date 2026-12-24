@@ -4,16 +4,17 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import java.util.List;
+
 public record DepartmentUpdateRequest(
         @NotBlank
         @JsonProperty("name")
         String name,
 
-        @NotNull
-        @JsonProperty("companyId")
-        Integer companyId,
-
         @JsonProperty("headId")
-        Integer headId
+        Integer headId,
+
+        @JsonProperty("employersIds")
+        List<Integer> employersIds
 ) {
 }

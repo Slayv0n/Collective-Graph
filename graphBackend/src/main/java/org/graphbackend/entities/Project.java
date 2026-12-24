@@ -71,9 +71,9 @@ public class Project {
         this.name = request.name();
         this.teamSize = teamSize;
         this.teamGrade = teamGrade;
-        this.startDate = LocalDate.now();
+        this.startDate = null;
         this.endDate = null;
-        this.status = ProjectStatus.NOT_ACTIVE;
+        this.status = ProjectStatus.PLANNED;
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
     }

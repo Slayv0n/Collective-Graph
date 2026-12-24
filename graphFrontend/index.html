@@ -1,14 +1,39 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>collective-graph</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <meta name="description" content="CoGraph — корпоративный граф связей сотрудников, проектов и отделов" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4657ff" />
+    <link rel="canonical" href="%SITE_URL%/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:site_name" content="CoGraph" />
+    <meta property="og:title" content="CoGraph — Корпоративный граф" />
+    <meta property="og:description" content="Интерактивный граф связей сотрудников, проектов и отделов компании." />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="CoGraph — Корпоративный граф" />
+    <meta name="twitter:description" content="Интерактивный граф связей сотрудников, проектов и отделов компании." />
+    <title>CoGraph — Корпоративный граф</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "CoGraph",
+        "url": "%SITE_URL%/",
+        "description": "Корпоративный граф связей сотрудников, проектов и отделов компании.",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "inLanguage": "ru"
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <noscript>Для работы интерактивного графа CoGraph включите JavaScript в браузере.</noscript>
+    <script type="module" src="./src/main.jsx"></script>
   </body>
 </html>

@@ -1,56 +1,47 @@
-import "./ProjectCard.css";
-import menu from '../../assets/icons/menu.svg';
+import menuIcon from '../../assets/icons/menu.svg';
+import { formatDateRange } from '../../utils/format';
+import { getGradeColor } from '../../utils/gradeColor';
+import ProjectStatusPicker from '../ProjectStatusPicker/ProjectStatusPicker.jsx';
 
-function ProjectCard({
-    name,
-    projectStatus,
-    leadName,
-    teamQuantity,
-    teamGrade,
-    gradeColor,
-    onMenuClick,
-    onCardClick
-}) {
-    const handleMenuClick = (e) => {
-        e.stopPropagation();
-        onMenuClick?.();
-    };
-
+function ProjectCard({ project, onClick, onChanged }) {
+    const grade = Number(project.teamGrade ?? 0);
     return (
-        <div className="project-container" onClick={onCardClick}>
-            <div className="top-container">
-                <span className="project-title">{name}</span>
-                <div className="right-section">
-                    <div className="status">{projectStatus}</div>
-                    <img
-                        className="menu"
-                        src={menu}
-                        alt="Меню проекта"
-                        onClick={handleMenuClick}
-                    />
+        <article
+            className="relative z-0 flex cursor-pointer flex-col gap-4 rounded-[28px] border border-[color:var(--black-color-30)] bg-white p-5 transition-[transform,border-color] duration-150 hover:z-20 hover:-translate-y-0.5 hover:border-[color:var(--acsent-color-100)] focus-within:z-20"
+            onClick={onClick}
+        >
+            <div className="flex items-center justify-between gap-4">
+                <span className="text-[1.45rem] font-semibold">{project.name}</span>
+                <div className="flex shrink-0 items-center gap-[0.65rem]">
+                    <ProjectStatusPicker project={project} onChanged={onChanged} />
+                    <img className="shrink-0" src={menuIcon} alt="Открыть" width="22" height="22" />
                 </div>
             </div>
-            <div className="bottom-container">
-                <div className="lead-container">
-                    <span className="info-title">Руководитель</span>
-                    <span className="info-text">{leadName}</span>
+            <div className="grid grid-cols-[1.4fr_0.8fr_0.8fr_1.2fr] gap-[0.65rem] max-[1024px]:grid-cols-2">
+                <div className="flex flex-col gap-[0.35rem] rounded-[14px] border border-[color:var(--black-color-15)] px-[0.95rem] py-[0.7rem]">
+                    <span className="text-[0.84rem] [color:var(--black-color-50)]">Руководитель</span>
+                    <span className="text-[1.12rem] [color:var(--black-color-100)]">
+                        {project.leadName || 'Не назначен'}
+                    </span>
                 </div>
-                <div className="info-container">
-                    <div className="info-title">Размер команды</div>
-                    <div className="info-text">{teamQuantity}</div>
+                <div className="flex flex-col gap-[0.35rem] rounded-[14px] border border-[color:var(--black-color-15)] px-[0.95rem] py-[0.7rem]">
+                    <span className="text-[0.84rem] [color:var(--black-color-50)]">Размер команды</span>
+                    <span className="text-[1.12rem] [color:var(--black-color-100)]">{project.teamSize ?? 0}</span>
                 </div>
-                <div className="info-container">
-                    <div className="info-title">Уровень команды</div>
-                    <div className={
-                        'grade-text grade-number grade-color-' + gradeColor
-                    }>{teamGrade}</div>
+                <div className="flex flex-col gap-[0.35rem] rounded-[14px] border border-[color:var(--black-color-15)] px-[0.95rem] py-[0.7rem]">
+                    <span className="text-[0.84rem] [color:var(--black-color-50)]">Уровень команды</span>
+                    <span className={`text-[1.12rem] font-bold grade-color-${getGradeColor(grade)}`}>{grade}</span>
                 </div>
-                <div className="info-container date">
-                    <div className="info-title">Дата начала - завершения</div>
-                    <div className="info-text">{startDate} - {endDate}</div>
+                <div className="flex flex-col gap-[0.35rem] rounded-[14px] border border-[color:var(--black-color-15)] px-[0.95rem] py-[0.7rem]">
+                    <span className="text-[0.84rem] [color:var(--black-color-50)]">
+                        Дата начала – завершения
+                    </span>
+                    <span className="text-[1.12rem] [color:var(--black-color-100)]">
+                        {formatDateRange(project.startDate, project.endDate)}
+                    </span>
                 </div>
             </div>
-        </div>
+        </article>
     );
 }
 

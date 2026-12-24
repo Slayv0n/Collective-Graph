@@ -1,44 +1,121 @@
-version: '3.8'
+name: cograph-cms-lab
 
 services:
-  db:
-    image: mysql:8.0
-    container_name: cms-mysql
+  postgres:
+    image: postgres:16-alpine
+    container_name: cograph-postgres
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root_password
-      MYSQL_DATABASE: wordpress_db
-      MYSQL_USER: wp_user
-      MYSQL_PASSWORD: wp_password
+      POSTGRES_DB: ${POSTGRES_DB:-graph}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     ports:
-      - "3307:3306"
+      - "${POSTGRES_PORT:-5434}:5432"
     volumes:
-      - cms_db_data:/var/lib/mysql
+      - cograph_pg_data:/var/lib/postgresql/data
+      - ../graphBackend/src/main/resources/db/migrations/V1__createDatabase.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./init/seed-postgres.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-graph}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
     networks:
-      - cms-network
+      - cograph-cms-net
+
+  wp-db:
+    image: mariadb:11.4
+    container_name: cograph-wp-db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${WP_DB_NAME:-cograph_wp}
+      MARIADB_USER: ${WP_DB_USER:-wp_user}
+      MARIADB_PASSWORD: ${WP_DB_PASSWORD:-wp_password}
+      MARIADB_ROOT_PASSWORD: ${WP_DB_ROOT_PASSWORD:-root_password}
+    volumes:
+      - cograph_wp_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "127.0.0.1", "-u", "${WP_DB_USER:-wp_user}", "-p${WP_DB_PASSWORD:-wp_password}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - cograph-cms-net
 
   wordpress:
-    image: wordpress:latest
-    container_name: cms-wordpress
+    build:
+      context: .
+      dockerfile: Dockerfile.wordpress
+    container_name: cograph-wordpress
     restart: unless-stopped
     depends_on:
-      - db
-    environment:
-      WORDPRESS_DB_HOST: db:3306
-      WORDPRESS_DB_USER: wp_user
-      WORDPRESS_DB_PASSWORD: wp_password
-      WORDPRESS_DB_NAME: wordpress_db
+      postgres:
+        condition: service_healthy
+      wp-db:
+        condition: service_healthy
     ports:
-      - "8081:80"
+      - "${WP_PORT:-8081}:80"
+    environment:
+      WORDPRESS_DB_HOST: wp-db:3306
+      WORDPRESS_DB_NAME: ${WP_DB_NAME:-cograph_wp}
+      WORDPRESS_DB_USER: ${WP_DB_USER:-wp_user}
+      WORDPRESS_DB_PASSWORD: ${WP_DB_PASSWORD:-wp_password}
+      WORDPRESS_TABLE_PREFIX: ${WP_TABLE_PREFIX:-cg_}
+      COGRAPH_PG_HOST: postgres
+      COGRAPH_PG_PORT: "5432"
+      COGRAPH_PG_DB: ${POSTGRES_DB:-graph}
+      COGRAPH_PG_USER: ${POSTGRES_USER:-postgres}
+      COGRAPH_PG_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      COGRAPH_COMPANY_ID: ${COGRAPH_COMPANY_ID:-1}
     volumes:
-      - cms_wp_data:/var/www/html
+      - cograph_wp_data:/var/www/html
+      - ./wp-content/plugins/cograph-graph:/var/www/html/wp-content/plugins/cograph-graph
+      - ./wp-content/themes/cograph-theme:/var/www/html/wp-content/themes/cograph-theme
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/wp-login.php >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     networks:
-      - cms-network
+      - cograph-cms-net
+
+  wp-init:
+    image: wordpress:cli
+    container_name: cograph-wp-init
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      wp-db:
+        condition: service_healthy
+      wordpress:
+        condition: service_healthy
+    user: "33:33"
+    environment:
+      WORDPRESS_DB_HOST: wp-db:3306
+      WORDPRESS_DB_NAME: ${WP_DB_NAME:-cograph_wp}
+      WORDPRESS_DB_USER: ${WP_DB_USER:-wp_user}
+      WORDPRESS_DB_PASSWORD: ${WP_DB_PASSWORD:-wp_password}
+      WORDPRESS_TABLE_PREFIX: ${WP_TABLE_PREFIX:-cg_}
+      WP_URL: ${WP_URL:-http://localhost:8081}
+      WP_TITLE: ${WP_TITLE:-CoGraph — Корпоративный граф}
+      WP_ADMIN_USER: ${WP_ADMIN_USER:-admin}
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:-cograph_admin}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:-admin@cograph.local}
+    volumes:
+      - cograph_wp_data:/var/www/html
+      - ./wp-content/plugins/cograph-graph:/var/www/html/wp-content/plugins/cograph-graph
+      - ./wp-content/themes/cograph-theme:/var/www/html/wp-content/themes/cograph-theme
+      - ./init/init.sh:/init/init.sh:ro
+    entrypoint: ["/bin/sh", "/init/init.sh"]
+    networks:
+      - cograph-cms-net
 
 volumes:
-  cms_db_data:
-  cms_wp_data:
+  cograph_pg_data:
+  cograph_wp_db_data:
+  cograph_wp_data:
 
 networks:
-  cms-network:
+  cograph-cms-net:
     driver: bridge

@@ -10,20 +10,18 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@xyflow/react": "^12.11.6",
     "jwt-decode": "^4.0.0",
-    "rc-slider": "^11.1.9",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-hook-form": "^7.93.0",
-    "react-router-dom": "^7.18.4",
-    "reactflow": "^11.11.4"
+    "react-router-dom": "^7.18.4"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "oxlint": "^1.81.0",
+    "tailwindcss": "^4.3.5",
     "vite": "^8.3.0",
     "vite-plugin-svgr": "^5.2.0"
   }

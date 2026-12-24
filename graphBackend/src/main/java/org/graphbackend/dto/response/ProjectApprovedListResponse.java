@@ -10,6 +10,9 @@ public record ProjectApprovedListResponse(
         @JsonProperty("id")
         Integer id,
 
+        @JsonProperty("companyId")
+        Integer companyId,
+
         @JsonProperty("name")
         String name,
 

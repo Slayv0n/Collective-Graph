@@ -76,10 +76,34 @@ public class UserService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
             }
 
+            if (userRepository.existsByCompanyIdAndName(employee.companyId(), employee.name())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "User with this name already exists");
+            }
+
             Company company = companyRepository.findById(employee.companyId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Company not found: " + employee.companyId()));
 
-            User user = new User(company, employee.name(), employee.email(), employee.position());
+            Department department = null;
+            if (employee.departmentId() != null) {
+                department = departmentRepository.findById(employee.departmentId())
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND, "Department not found: " + employee.departmentId()));
+                if (department.getCompany() == null
+                        || !department.getCompany().getId().equals(company.getId())) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Department and employee must belong to the same company");
+                }
+            }
+
+            User user = new User(
+                    company,
+                    department,
+                    employee.name(),
+                    employee.email(),
+                    null,
+                    employee.position()
+            );
 
             users.add(user);
         }
@@ -116,6 +140,15 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<UserReadResponse> getByCompanyId(Integer id) {
+        return buildCompanyUsers(id);
+    }
+
+    @Transactional
+    public List<UserReadResponse> getByCompanyIdWithoutReadOnly(Integer id) {
+        return buildCompanyUsers(id);
+    }
+
+    private List<UserReadResponse> buildCompanyUsers(Integer id) {
         return userRepository.findByCompanyId(id)
                 .stream().map(this::toRead).toList();
     }

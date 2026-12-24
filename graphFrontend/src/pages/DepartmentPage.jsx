@@ -1,130 +1,131 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../AuthContext';
-import IconInput from "../components/IconInput/IconInput.jsx";
-import search from "../assets/icons/search.svg";
-import plus from "../assets/icons/plus.svg";
-import "./DepartmentPage.css";
-import DepartmentCard from "../components/DepartmentCard/DepartmentCard.jsx";
-import CreateDepartmentModal from "../components/CreateDepartmentModal/CreateDepartmentModal.jsx";
+import { useMemo, useState } from 'react';
+import CreateDepartmentModal from '../components/CreateDepartmentModal/CreateDepartmentModal.jsx';
+import DepartmentCard from '../components/DepartmentCard/DepartmentCard.jsx';
+import { useCompanyData } from '../context/CompanyDataContext';
+import { useSeo } from '../hooks/useSeo';
+import searchIcon from '../assets/icons/search.svg';
+import plusIcon from '../assets/icons/plus.svg';
 
 function DepartmentPage() {
-    const { user } = useAuth();
-    const navigate = useNavigate();
+    useSeo({
+        title: 'Отделы и сотрудники — CoGraph',
+        description: 'Отделы компании, индекс связности и список сотрудников.',
+        path: '/department',
+    });
+    const { departments, loading, error, refresh } = useCompanyData();
+    const [search, setSearch] = useState('');
+    const [expandedIds, setExpandedIds] = useState(() => new Set());
+    const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [editingDepartment, setEditingDepartment] = useState(null);
 
-    const [isOpen, setIsOpen] = useState(false);
-    const [departments, setDepartments] = useState([]);
-    const [selectedId, setSelectedId] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const visibleDepartments = useMemo(() => {
+        const query = search.trim().toLowerCase();
+        if (!query) return departments;
+        return departments.filter((department) => {
+            const haystack = [
+                department.name,
+                department.headName,
+                ...(department.employers || []).map((employee) => employee.name),
+            ].join(' ').toLowerCase();
+            return haystack.includes(query);
+        });
+    }, [departments, search]);
 
-    const fetchDepartments = () => {
-        if (!user?.companyId) {
-            setLoading(false);
-            return;
-        }
-
-        setLoading(true);
-        fetch(`http://localhost:8080/api/departments/get/company/${user.companyId}`, {
-            headers: {
-                'Authorization': `Bearer ${localStorage.getItem('access_token')}`
-            }
-        })
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error('Ошибка сервера: ' + response.status + ' ' + response.statusText);
-                }
-                return response.json();
-            })
-            .then(data => {
-                const mappedData = data.map(department => ({
-                    id: department.id,
-                    name: department.name,
-                    headName: department.headName,
-                    employeeCount: department.employeeCount,
-                    grade: Math.round(department.grade) || 5,
-                    employers: department.employers || []
-                }));
-                setDepartments(mappedData);
-                setError(null);
-            })
-            .catch(err => {
-                console.error("Ошибка загрузки отделов:", err);
-                setError(err.message);
-            })
-            .finally(() => setLoading(false));
-    };
-
-    useEffect(() => {
-        fetchDepartments();
-    }, [user]);
-
-    const handleCardClick = (id) => {
-        setSelectedId(prevId => prevId === id ? null : id);
-    };
-
-    const handleEmployeeClick = (e, employeeId) => {
-        e.stopPropagation();
-        navigate(`/account/${employeeId}`);
+    const toggleDepartment = (departmentId) => {
+        setExpandedIds((previous) => {
+            const next = new Set(previous);
+            if (next.has(departmentId)) next.delete(departmentId);
+            else next.add(departmentId);
+            return next;
+        });
     };
 
     return (
         <>
-            <div className="text-container">
-                <h1 className="main-text">Отделы</h1>
-                <span className="pre-main-text">
-                    Создавайте отделы и добавляйте сотрудников
+            <section className="flex flex-col gap-[0.45rem] border-b border-[color:var(--black-color-30)] px-5 py-[2.25rem] min-[1025px]:px-[3.75rem]">
+                <h1 className="m-0 text-[2.15rem] font-bold min-[721px]:text-[2.75rem]">Отделы</h1>
+                <span className="text-[1.15rem] [color:var(--black-color-70)]">
+                    Создавайте отделы, просматривайте индекс связности и переходите в профили сотрудников
                 </span>
-            </div>
-            <div className='main-container'>
-                <div className="buttons-container">
-                    <IconInput className='search'
-                               icon={search}
-                               position='right'
-                               placeholder='Найти отдел или сотрудника'
-                    />
-                    <div className="create-department-button-container">
-                        <button className="create-department-button" onClick={() => setIsOpen(true)}>
-                            <img className='create-department-image' src={plus} alt="Добавить"/>
-                            <span className="create-department-text">Добавить отдел</span>
-                        </button>
-                    </div>
-                </div>
-                <div className="department-list-container">
+            </section>
 
-                    {loading && <div className="load-state">Загрузка отделов...</div>}
-                    {error && (
-                        <div className="load-state">
-                            <p>Не удалось загрузить отделы</p>
-                            <button type="button" onClick={fetchDepartments}>Попробовать снова</button>
-                        </div>
-                    )}
-                    {!loading && !error && departments.length === 0 && (
-                        <div className="load-state">Отделы не найдены</div>
-                    )}
-
-                    {departments.map(department => (
-                        <DepartmentCard
-                            key={department.id}
-                            {...department}
-                            isSelected={department.id === selectedId}
-                            onCardClick={() => handleCardClick(department.id)}
-                            onEmployeeClick={handleEmployeeClick}
-                            onMenuClick={(e) => {
-                                e.stopPropagation();
-                                console.log('Меню для:', department.name);
-                            }}
+            <section className="flex flex-col gap-[1.75rem] px-5 pt-8 pb-20 min-[1025px]:px-[3.75rem]">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="relative flex items-center">
+                        <input
+                            type="search"
+                            id="departments-search"
+                            className="w-[320px] max-w-full rounded-3xl border border-[color:var(--black-color-30)] bg-white py-[0.65rem] pr-[2.4rem] pl-4 text-[0.98rem] outline-none focus:border-[color:var(--acsent-color-100)]"
+                            placeholder="Найти отдел или сотрудника"
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
                         />
-                    ))}
+                        <img
+                            className="pointer-events-none absolute right-[0.85rem] opacity-65"
+                            src={searchIcon}
+                            alt=""
+                            width="18"
+                            height="18"
+                        />
+                    </div>
+
+                    <button
+                        type="button"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-[32px] border-2 border-[color:var(--acsent-color-100)] bg-white py-2 pr-[1.05rem] pl-3 text-[1.05rem] font-medium whitespace-nowrap [color:var(--black-color-100)] transition-colors duration-150 hover:bg-[var(--acsent-color-10)]"
+                        onClick={() => setIsCreateOpen(true)}
+                    >
+                        <img src={plusIcon} alt="" width="22" height="22" />
+                        <span>Добавить отдел</span>
+                    </button>
                 </div>
-            </div>
+
+                {error && (
+                    <div className="rounded-[20px] border border-dashed border-[color:var(--grade-red)] bg-white p-8 text-center [color:var(--grade-red)]">
+                        Ошибка подключения к серверу: {error}
+                    </div>
+                )}
+
+                {loading && departments.length === 0 && (
+                    <div className="rounded-[20px] border border-dashed border-[color:var(--black-color-30)] bg-white p-8 text-center [color:var(--black-color-70)]">
+                        Загрузка отделов...
+                    </div>
+                )}
+
+                {!loading && !error && visibleDepartments.length === 0 && (
+                    <div className="rounded-[20px] border border-dashed border-[color:var(--black-color-30)] bg-white p-8 text-center [color:var(--black-color-70)]">
+                        Отделы не найдены
+                    </div>
+                )}
+
+                {visibleDepartments.length > 0 && (
+                    <div className="flex flex-col gap-[1.1rem]" id="departments-list">
+                        {visibleDepartments.map((department) => (
+                            <DepartmentCard
+                                key={department.id}
+                                department={department}
+                                isOpen={expandedIds.has(department.id)}
+                                onToggle={() => toggleDepartment(department.id)}
+                                onEdit={() => {
+                                    setIsCreateOpen(false);
+                                    setEditingDepartment(department);
+                                }}
+                            />
+                        ))}
+                    </div>
+                )}
+            </section>
+
             <CreateDepartmentModal
-                isOpen={isOpen}
-                onClose={() => setIsOpen(false)}
-                onDepartmentCreated={fetchDepartments}
+                open={isCreateOpen || Boolean(editingDepartment)}
+                department={editingDepartment}
+                onClose={() => {
+                    setIsCreateOpen(false);
+                    setEditingDepartment(null);
+                }}
+                onSaved={() => refresh({ silent: true })}
             />
         </>
-    )
+    );
 }
 
 export default DepartmentPage;

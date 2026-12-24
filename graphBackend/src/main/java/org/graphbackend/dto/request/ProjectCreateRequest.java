@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.graphbackend.enums.ProjectStatus;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,9 +25,13 @@ public record ProjectCreateRequest(
         String name,
 
         @JsonProperty("teamSizeMin")
+        @Min(0)
+        @Max(99)
         Integer teamSizeMin,
 
         @JsonProperty("teamSizeMax")
+        @Min(0)
+        @Max(99)
         Integer teamSizeMax,
 
         @JsonProperty("newConnectionsPct")

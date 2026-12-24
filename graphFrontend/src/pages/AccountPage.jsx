@@ -1,338 +1,302 @@
-import { useParams } from "react-router-dom";
-import { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
-import { useAuth } from "../AuthContext"; 
-import PenIcon from "../assets/icons/pen.svg?react";
-import Skill from "../components/Skill/Skill.jsx";
-import AccountProjectCard from "../components/AccountProjectCard/AccountProjectCard.jsx";
-import IconInput from "../components/IconInput/IconInput.jsx";
-import down from "../assets/icons/arr-down.svg";
-import gradeLine from "../assets/icons/grade line.svg";
-import search from "../assets/icons/search.svg";
-import ReactFlow, { Background, Controls, MarkerType, useNodesState, useEdgesState } from "reactflow";
-import Node from "../components/Node/Node.jsx";
-import "./AccountPage.css";
-
-const formatDate = (dateString) => {
-    if (!dateString) return "По настоящее время";
-    const [year, month, day] = dateString.split('-');
-    return `${day}.${month}.${year}`;
-};
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { api } from '../api/client';
+import penIcon from '../assets/icons/pen.svg';
+import plusIcon from '../assets/icons/plus.svg';
+import AddSkillModal from '../components/AddSkillModal/AddSkillModal.jsx';
+import GraphView from '../components/Graph/GraphView.jsx';
+import ProjectDetailModal from '../components/ProjectDetailModal/ProjectDetailModal.jsx';
+import { useCompanyData } from '../context/CompanyDataContext';
+import { useSeo } from '../hooks/useSeo';
+import { formatDateRange, getInitials, getStatusLabel } from '../utils/format';
+import { buildUserGraph } from '../utils/graph';
+import { getGradeColor } from '../utils/gradeColor';
 
 function AccountPage() {
-    const { id } = useParams();
-    const { user } = useAuth();
+    const { id: routeId } = useParams();
+    const [searchParams] = useSearchParams();
+    const navigate = useNavigate();
+    const userId = Number(routeId || searchParams.get('id') || 1);
 
-    const [employee, setEmployee] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-
-    // Состояния для режима редактирования
-    const [isEditing, setIsEditing] = useState(false);
-    const [isSaving, setIsSaving] = useState(false);
-    const [saveError, setSaveError] = useState(null);
-
-    // ✅ Инициализируем react-hook-form
-    const { 
-        register, 
-        handleSubmit, 
-        reset, 
-        formState: { errors, isSubmitting } 
-    } = useForm({
-        defaultValues: {
-            name: "",
-            email: ""
-        }
+    const { accounts, projects, skills, network, loading, error, refresh } = useCompanyData();
+    const employee = accounts[userId];
+    useSeo({
+        title: `${employee?.name || 'Профиль сотрудника'} — CoGraph`,
+        description: employee
+            ? `Профиль сотрудника ${employee.name}: отдел, навыки, проекты и связи в корпоративном графе.`
+            : 'Профиль сотрудника в корпоративном графе CoGraph.',
+        path: `/account/${userId}`,
     });
 
-    // ✅ Синхронизируем форму с данными сотрудника при загрузке
+    const [isEditing, setIsEditing] = useState(false);
+    const [form, setForm] = useState({ name: '', email: '' });
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState('');
+    const [graphSearch, setGraphSearch] = useState('');
+    const [graphSkill, setGraphSkill] = useState('');
+    const [selectedProjectId, setSelectedProjectId] = useState(null);
+    const [isAddSkillOpen, setIsAddSkillOpen] = useState(false);
+
     useEffect(() => {
-        if (employee) {
-            reset({
-                name: employee.name,
-                email: employee.email
-            });
+        if (!isEditing && employee) {
+            setForm({ name: employee.name || '', email: employee.email || '' });
         }
-    }, [employee, reset]);
+    }, [employee, isEditing]);
 
     useEffect(() => {
-        const fetchAccountData = async () => {
-            setLoading(true);
-            setError(null);
-            try {
-                const token = localStorage.getItem('access_token');
-                const response = await fetch(`http://localhost:8080/api/users/account/${id}`, {
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
+        setIsEditing(false);
+        setSaveError('');
+        setGraphSearch('');
+        setGraphSkill('');
+    }, [userId]);
 
-                if (!response.ok) throw new Error(`Ошибка сервера: ${response.status}`);
-
-                const data = await response.json();
-                const formattedProjects = data.projects.map(project => ({
-                    ...project,
-                    teamGrade: Math.round(project.teamGrade),
-                    startDate: formatDate(project.startDate),
-                    endDate: formatDate(project.endDate)
-                }));
-
-                setEmployee({ ...data, projects: formattedProjects });
-            } catch (err) {
-                console.error("Не удалось загрузить данные аккаунта:", err);
-                setError(err.message);
-            } finally {
-                setLoading(false);
-            }
+    const accountProjects = useMemo(() => (employee?.projects || []).map((project) => {
+        const full = projects.find((item) => String(item.id) === String(project.id));
+        const grade = Number(full?.teamGrade ?? project.teamGrade ?? 0);
+        return {
+            ...project,
+            id: Number(project.id ?? full?.id),
+            name: project.name || full?.name || 'Без названия',
+            leadName: project.leadName || full?.leadName || 'Не назначен',
+            teamSize: Number(full?.teamSize ?? project.teamSize ?? project.teamQuantity ?? 0),
+            teamGrade: grade,
+            startDate: project.startDate || full?.startDate,
+            endDate: project.endDate || full?.endDate,
+            status: project.status || full?.status || 'ACTIVE',
         };
+    }), [employee, projects]);
 
-        if (id) fetchAccountData();
-    }, [id]);
+    const userGraph = useMemo(
+        () => buildUserGraph(network, userId, { search: graphSearch, skillId: graphSkill }),
+        [network, userId, graphSearch, graphSkill],
+    );
 
-    // ✅ Обработчик сохранения через react-hook-form
-    const onSubmit = async (data) => {
-        setSaveError(null);
-        setIsSaving(true);
-
+    const handleSave = async () => {
+        const name = form.name.trim();
+        const email = form.email.trim();
+        if (!name) {
+            setSaveError('Имя обязательно для заполнения');
+            return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            setSaveError('Некорректный адрес почты');
+            return;
+        }
+        setSaving(true);
+        setSaveError('');
         try {
-            const token = localStorage.getItem('access_token');
-            const response = await fetch(`http://localhost:8080/api/users/update/${id}`, {
-                method: 'PUT', // Или 'PATCH', в зависимости от вашего контроллера
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    name: data.name,
-                    email: data.email
-                })
-            });
-
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.message || `Ошибка сервера: ${response.status}`);
-            }
-
-            const updatedData = await response.json();
-
-            // Обновляем локальное состояние
-            setEmployee(prev => ({
-                ...prev,
-                name: updatedData.name || data.name,
-                email: updatedData.email || data.email
-            }));
-
-            // Выходим из режима редактирования
+            await api.put(`/users/update/${userId}`, { name, email });
+            await refresh({ silent: true });
             setIsEditing(false);
-
-        } catch (err) {
-            console.error("Ошибка при сохранении:", err);
-            setSaveError(err.message);
+        } catch (requestError) {
+            setSaveError(requestError.message || 'Не удалось сохранить изменения');
         } finally {
-            setIsSaving(false);
+            setSaving(false);
         }
     };
 
-    const isOwner = user?.id === Number(id);
-
-    const teamMembers = [
-        { id: 'emp1', name: 'Сотрудник 1', role: 'Разработчик' },
-        { id: 'emp2', name: 'Сотрудник 2', role: 'Дизайнер' },
-        { id: 'emp3', name: 'Сотрудник 3', role: 'Аналитик' },
-    ];
-
-    const nodes = teamMembers.map((emp, index) => ({
-        id: emp.id,
-        type: 'node',
-        data: { label: `${emp.name} (${emp.role})` },
-        position: { x: 100 + index * 200, y: 200 },
-    }));
-
-    const edges = [
-        { id: 'e1-2', source: 'emp1', target: 'emp2', type: 'straight', markerEnd: { type: MarkerType.ArrowClosed }, style: { stroke: 'var(--acsent-color-100)', strokeWidth: 2 } },
-        { id: 'e2-3', source: 'emp2', target: 'emp3', type: 'straight', markerEnd: { type: MarkerType.ArrowClosed }, style: { stroke: 'var(--acsent-color-100)', strokeWidth: 2 } },
-        { id: 'e1-3', source: 'emp1', target: 'emp3', type: 'straight', markerEnd: { type: MarkerType.ArrowClosed }, style: { stroke: 'var(--acsent-color-100)', strokeWidth: 2 } }
-    ];
-
-    const [nodesState, setNodesState, onNodesChange] = useNodesState(nodes);
-    const [edgesState, setEdgesState, onEdgesChange] = useEdgesState(edges);
-
-    if (loading) {
+    if (loading && !employee) {
         return (
-            <div className="account-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-                <div className="load-state">Загрузка профиля...</div>
-            </div>
+            <section className="account-page">
+                <div className="empty-card">Загрузка профиля...</div>
+            </section>
         );
     }
 
-    if (error || !employee) {
+    if (error && !employee) {
         return (
-            <div className="account-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', flexDirection: 'column', gap: '1rem' }}>
-                <div className="load-state" style={{ color: 'red' }}>
-                    <p>Не удалось загрузить профиль</p>
-                    <p>{error}</p>
+            <section className="account-page">
+                <div className="empty-card error-card">
+                    Не удалось загрузить профиль: {error}
                 </div>
-                <button className="create-department-button" onClick={() => window.location.reload()}>
-                    Попробовать снова
-                </button>
-            </div>
+            </section>
+        );
+    }
+
+    if (!employee) {
+        return (
+            <section className="account-page">
+                <div className="empty-card">Сотрудник не найден.</div>
+            </section>
         );
     }
 
     return (
-        <div className="account-container">
+        <section className="account-page">
             <div className="account-header">
-                <div className="employee-section">
-                    {employee.avatar ? (
-                        <img className="account-img" src={employee.avatar} alt="avatar" />
-                    ) : (
-                        <div className="account-img" style={{ backgroundColor: "#D9D9D9" }} />
-                    )}
-
+                <div className="employee-profile-card">
+                    <div className="account-avatar">{getInitials(employee.name)}</div>
                     <div className="account-info">
-                        <div className="main-info">
-                            <div className="account-name-container">
-                                {/* ✅ РЕЖИМ РЕДАКТИРОВАНИЯ ИМЕНИ С REGISTER */}
-                                {isEditing ? (
-                                    <>
-                                        <input
-                                            className="edit-input account-name-input"
-                                            {...register("name", {
-                                                required: "Имя обязательно для заполнения",
-                                                pattern: {
-                                                    value: /^[a-zA-Zа-яА-ЯёЁ\s\-]+$/,
-                                                    message: "Только буквы, пробелы и дефисы"
-                                                },
-                                                onChange: (e) => {
-                                                    // Мгновенная фильтрация спецсимволов и чисел
-                                                    e.target.value = e.target.value.replace(/[^a-zA-Zа-яА-ЯёЁ\s\-]/g, '');
-                                                }
-                                            })}
-                                        />
-                                        {errors.name && (
-                                            <span className="error-field">{errors.name.message}</span>
-                                        )}
-                                    </>
-                                ) : (
-                                    <h1 className="account-name">{employee.name}</h1>
-                                )}
-
-                                {/* ✅ КНОПКА РЕДАКТИРОВАНИЯ / СОХРАНЕНИЯ */}
-                                {isOwner && (
-                                    <button 
-                                        className="change-button" 
-                                        // Если редактируем - вызываем handleSubmit(onSubmit), иначе включаем режим редактирования
-                                        onClick={isEditing ? handleSubmit(onSubmit) : () => setIsEditing(true)}
-                                        disabled={isSaving || isSubmitting}
-                                        title={isEditing ? "Сохранить изменения" : "Редактировать профиль"}
-                                    >
-                                        {isSaving || isSubmitting ? (
-                                            <span>...</span>
-                                        ) : isEditing ? (
-                                            "Сохранить"
-                                        ) : (
-                                            <PenIcon width={32} height={32} />
-                                        )}
-                                    </button>
-                                )}
-                            </div>
-                            
-                            {/* ✅ РЕЖИМ РЕДАКТИРОВАНИЯ ПОЧТЫ С REGISTER */}
+                        <div className="account-name-row">
                             {isEditing ? (
-                                <>
-                                    <input
-                                        className="edit-input account-email-input"
-                                        type="email"
-                                        {...register("email", {
-                                            required: "Почта обязательна для заполнения",
-                                            pattern: {
-                                                value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                                                message: "Некорректный адрес почты"
-                                            }
-                                        })}
-                                    />
-                                    {errors.email && (
-                                        <span className="error-field">{errors.email.message}</span>
-                                    )}
-                                </>
+                                <input
+                                    type="text"
+                                    className="field-input edit-inline"
+                                    value={form.name}
+                                    onChange={(event) => {
+                                        setForm((previous) => ({ ...previous, name: event.target.value }));
+                                        if (saveError) setSaveError('');
+                                    }}
+                                    aria-label="ФИО"
+                                />
+                            ) : (
+                                <h1 className="account-name">{employee.name}</h1>
+                            )}
+                            {!isEditing && (
+                                <button
+                                    type="button"
+                                    className="icon-btn"
+                                    title="Редактировать профиль"
+                                    onClick={() => {
+                                        setForm({ name: employee.name || '', email: employee.email || '' });
+                                        setSaveError('');
+                                        setIsEditing(true);
+                                    }}
+                                >
+                                    <img src={penIcon} alt="Редактировать" width="24" height="24" />
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="account-email-row">
+                            {isEditing ? (
+                                <input
+                                    type="email"
+                                    className="field-input edit-inline"
+                                    value={form.email}
+                                    onChange={(event) => {
+                                        setForm((previous) => ({ ...previous, email: event.target.value }));
+                                        if (saveError) setSaveError('');
+                                    }}
+                                    aria-label="Email"
+                                />
                             ) : (
                                 <span className="account-email">{employee.email}</span>
                             )}
                         </div>
 
-                        {saveError && (
-                            <span className="error-field" style={{ color: 'red', fontSize: '0.875rem', marginTop: '0.5rem' }}>
-                                {saveError}
-                            </span>
-                        )}
+                        <div className="account-meta">
+                            <span><strong>Отдел:</strong> {employee.department || 'Не назначен'}</span>
+                            <span><strong>Должность:</strong> {employee.position || 'Не указана'}</span>
+                        </div>
 
-                        <span>
-                            <span className="info-name">Отдел:</span> <span className="info-text">{employee.department || "Не назначен"}</span>
-                        </span>
-                        <span>
-                            <span className="info-name">Должность:</span> <span className="info-text">{employee.position || "Не указана"}</span>
-                        </span>
+                        {isEditing && (
+                            <div className="account-edit-actions">
+                                <button type="button" className="btn-primary" onClick={handleSave} disabled={saving}>
+                                    {saving ? 'Сохранение...' : 'Сохранить'}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn-secondary"
+                                    onClick={() => {
+                                        setIsEditing(false);
+                                        setSaveError('');
+                                    }}
+                                    disabled={saving}
+                                >
+                                    Отмена
+                                </button>
+                                {saveError && <span className="form-error">{saveError}</span>}
+                            </div>
+                        )}
                     </div>
                 </div>
 
-                <div className="skills-section">
-                    <span className="skills-title">Навыки</span>
+                <div className="skills-panel">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="section-subtitle" style={{ margin: 0 }}>Навыки</h2>
+                        <button
+                            type="button"
+                            className="btn-outline-pill"
+                            onClick={() => setIsAddSkillOpen(true)}
+                        >
+                            <img src={plusIcon} alt="" width="20" height="20" />
+                            <span>Добавить навык</span>
+                        </button>
+                    </div>
                     <div className="skills-list">
-                        {employee.skills && employee.skills.length > 0 ? (
-                            employee.skills.map(skill => (
-                                <Skill key={skill.id} {...skill} />
+                        {employee.skills?.length ? (
+                            employee.skills.map((skill) => (
+                                <span
+                                    key={skill.id}
+                                    className="skill-chip"
+                                    style={{ borderColor: `var(--grade-${getGradeColor(2 * skill.level)})` }}
+                                >
+                                    {skill.name} <strong>{skill.level}</strong>
+                                </span>
                             ))
                         ) : (
-                            <span className="empty-text">Навыки не указаны</span>
+                            <span className="empty-inline">Навыки не указаны</span>
                         )}
                     </div>
                 </div>
             </div>
 
-            <div className="account-projects">
-                <span className="projects-title">Проекты</span>
-                <div className="info-header">
-                    <span>Название, руководитель</span>
-                    <div className="right-section">
-                        <span style={{ width: "13vw" }}>Размер команды</span>
-                        <span style={{ width: "14vw" }}>Уровень команды</span>
-                        <span style={{ width: "12vw" }}>Начало-конец</span>
-                    </div>
-                </div>
-                <div className="projects-list">
-                    {employee.projects && employee.projects.length > 0 ? (
-                        employee.projects.map(project => (
-                            <AccountProjectCard key={project.id} {...project} />
-                        ))
-                    ) : (
-                        <div className="empty-projects">Сотрудник пока не участвует в проектах</div>
+            <section className="account-section">
+                <h2 className="section-subtitle">Проекты</h2>
+                <div className="account-projects-list">
+                    {accountProjects.length === 0 && (
+                        <div className="empty-card">Сотрудник пока не участвует в проектах</div>
                     )}
+                    {accountProjects.map((project) => (
+                        <article
+                            key={project.id}
+                            className="account-project-row"
+                            onClick={() => setSelectedProjectId(project.id)}
+                        >
+                            <div>
+                                <div className="apr-name">{project.name}</div>
+                                <div className="apr-lead">{project.leadName}</div>
+                            </div>
+                            <div className="apr-metrics">
+                                <span title="Размер команды">{project.teamSize} чел.</span>
+                                <span
+                                    className={`grade-num grade-color-${getGradeColor(project.teamGrade)}`}
+                                    title="Уровень команды"
+                                >
+                                    {project.teamGrade}
+                                </span>
+                                <span className="apr-dates">
+                                    {formatDateRange(project.startDate, project.endDate)}
+                                </span>
+                                <span className={`status-pill status-${String(project.status).toLowerCase()}`}>
+                                    {getStatusLabel(project.status)}
+                                </span>
+                            </div>
+                        </article>
+                    ))}
                 </div>
-            </div>
+            </section>
 
-            <div className="account-graph">
-                <span className="graph-title">Связи</span>
-                <div className="graph-container">
-                    <IconInput wrapperClassName='account-search-skill-wrapper' className='search' icon={down} position='right' placeholder='Поиск по навыку' />
-                    <IconInput wrapperClassName='account-search-employee-wrapper' className='search' icon={search} position='right' placeholder='Поиск' />
-                    <img className='grade-line' src={gradeLine} alt="grade line" />
-                    <ReactFlow
-                        nodes={nodesState}
-                        edges={edgesState}
-                        onNodesChange={onNodesChange}
-                        onEdgesChange={onEdgesChange}
-                        nodeTypes={{ node: Node }}
-                        nodesConnectable={false}
-                        fitView
-                        attributionPosition="bottom-left"
-                    >
-                        <Background variant='lines' color='var(--acsent-color-5)' />
-                        <Controls />
-                    </ReactFlow>
-                </div>
-            </div>
-        </div>
+            <section className="account-section">
+                <h2 className="section-subtitle">Связи сотрудника</h2>
+                <GraphView
+                    graph={userGraph}
+                    mode="user"
+                    height={500}
+                    skills={skills}
+                    skillId={graphSkill}
+                    onSkillChange={setGraphSkill}
+                    search={graphSearch}
+                    onSearchChange={setGraphSearch}
+                    loading={loading}
+                    emptyText="У сотрудника пока нет связей"
+                    onNodeClick={(node) => navigate(`/account/${node.userId}`)}
+                />
+            </section>
+
+            <ProjectDetailModal
+                projectId={selectedProjectId}
+                onClose={() => setSelectedProjectId(null)}
+                onChanged={() => refresh({ silent: true })}
+            />
+            <AddSkillModal
+                open={isAddSkillOpen}
+                onClose={() => setIsAddSkillOpen(false)}
+                userId={userId}
+                onSaved={() => refresh({ silent: true })}
+            />
+        </section>
     );
 }
 

@@ -15,4 +15,6 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     List<User> findByDepartmentId(Integer departmentId);
 
     List<User> findByCompanyId(Integer companyId);
+
+    boolean existsByCompanyIdAndName(Integer companyId, String name);
 }

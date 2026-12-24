@@ -1,6 +1,8 @@
-# Stage 1: build
 FROM node:20-alpine AS build
 WORKDIR /app
+
+ARG VITE_SITE_URL=http://localhost
+ENV VITE_SITE_URL=${VITE_SITE_URL}
 
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -8,11 +10,11 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Stage 2: serve
+
 FROM nginx:1.27-alpine
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=10s \
-  CMD wget -q -O- http://localhost/ || exit 1
+  CMD wget -q -O- http://127.0.0.1/ || exit 1
 CMD ["nginx", "-g", "daemon off;"]

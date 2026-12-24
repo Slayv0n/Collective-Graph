@@ -7,8 +7,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import org.graphbackend.enums.Role;
-
 import java.time.LocalDateTime;
 
 @Entity
@@ -32,9 +30,8 @@ public class ProjectMember {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Enumerated(EnumType.STRING)
     @Column(length = 128)
-    private Role role;
+    private String role;
 
     @Column(name = "is_mandatory", nullable = false)
     private Boolean isMandatory = false;

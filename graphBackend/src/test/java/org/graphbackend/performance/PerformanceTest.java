@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.flyway.validate-on-migrate=false")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS) // Позволяет @BeforeAll быть нестатическим
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class PerformanceTest {

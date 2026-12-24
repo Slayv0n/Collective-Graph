@@ -1,13 +1,11 @@
-﻿-- Миграция V1: создание схемы реляционной БД (PostgreSQL) для ИС «CoGraph»
-
--- 1. Компании
+﻿-- 1. Компании
 CREATE TABLE companies (
     id         SERIAL PRIMARY KEY,
     name       VARCHAR(256) NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- 2. Отделы (организационная структура)
+-- 2. Отделы
 CREATE TABLE departments (
     id         SERIAL PRIMARY KEY,
     company_id INTEGER NOT NULL,

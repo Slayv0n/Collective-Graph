@@ -17,7 +17,10 @@ public record DepartmentDetailResponse(
         @JsonProperty("headName")
         String headName,
 
-        @JsonProperty("employees")
-        List<DepartmentUserResponse> employees
+        @JsonProperty("headId")
+        Integer headId,
+
+        @JsonProperty("employers")
+        List<DepartmentUserResponse> employers
 ) {
 }
